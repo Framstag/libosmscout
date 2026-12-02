@@ -526,6 +526,16 @@ namespace osmscout {
     return databaseMapping;
   }
 
+  void RouteDescription::SetDatabaseCommonLanguageMapping(const std::map<DatabaseId, std::string>& databaseCommonLanguageMapping)
+  {
+    this->databaseCommonLanguageMapping = databaseCommonLanguageMapping;
+  }
+
+  std::map<DatabaseId, std::string> RouteDescription::GetDatabaseCommonLanguageMapping() const
+  {
+    return databaseCommonLanguageMapping;
+  }
+
   void RouteDescription::Clear()
   {
     nodes.clear();
