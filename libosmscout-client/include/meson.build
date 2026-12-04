@@ -1,8 +1,12 @@
-osmscoutclientIncDir = include_directories('.')
+# Public headers include <nlohmann/json_fwd.hpp>. Everything that uses the
+# client include directory gets the vendored copy when there is no system one.
+if jsonVendored
+  osmscoutclientIncDir = include_directories('.', '../../dependencies/nlohmann_json')
+else
+  osmscoutclientIncDir = include_directories('.')
+endif
 
 osmscoutclientHeader = [
-            'osmscoutclient/json/json.hpp',
-            'osmscoutclient/json/json_fwd.hpp',
             'osmscoutclient/AdminRegionInfo.h',
             'osmscoutclient/AvailableMapEntry.h',
             'osmscoutclient/ClientImportExport.h',

@@ -131,7 +131,7 @@ if buildClientQt
                                   demoMocs,
                                   cpp_args: ['-fPIC'],
                                   include_directories: [osmscoutIncDir, osmscoutmapIncDir, osmscoutmapqtIncDir, osmscoutclientIncDir, osmscoutclientqtIncDir, demoIncDir],
-                                  dependencies: [mathDep, openmpDep, qtClientDep],
+                                  dependencies: [jsonDep, mathDep, openmpDep, qtClientDep],
                                   link_with: [osmscout, osmscoutmap, osmscoutmapqt, osmscoutclientqt],
                                   override_options : ['unity=off'], # generated code for qt resources use static variables with the same name
                                   install: true,
@@ -151,7 +151,7 @@ if buildClientQt
                                 [demoMocs, navDemoMocs],
                                 cpp_args: ['-fPIC'],
                                 include_directories: [osmscoutIncDir, osmscoutmapIncDir, osmscoutmapqtIncDir, osmscoutclientIncDir, osmscoutclientqtIncDir, osmscoutgpxIncDir, demoIncDir, include_directories('../OSMScout2/src')],
-                                dependencies: [mathDep, openmpDep, qtClientDep],
+                                dependencies: [jsonDep, mathDep, openmpDep, qtClientDep],
                                 link_with: [osmscout, osmscoutmap, osmscoutmapqt, osmscoutclientqt, osmscoutgpx],
                                 override_options : ['unity=off'], # generated code for qt resources use static variables with the same name
                                 install: true,
@@ -170,7 +170,7 @@ if buildClientQt
                                   [demoMocs, routingParamsDemoMocs],
                                   cpp_args: ['-fPIC'],
                                   include_directories: [osmscoutIncDir, osmscoutmapIncDir, osmscoutmapqtIncDir, osmscoutclientIncDir, osmscoutclientqtIncDir, demoIncDir, include_directories('../OSMScout2/src')],
-                                  dependencies: [mathDep, openmpDep, qtClientDep],
+                                  dependencies: [jsonDep, mathDep, openmpDep, qtClientDep],
                                   link_with: [osmscout, osmscoutmap, osmscoutmapqt, osmscoutclientqt],
                                   override_options : ['unity=off'], # generated code for qt resources use static variables with the same name
                                   install: true,
@@ -180,7 +180,7 @@ if buildClientQt
                                   ['src/QtWidgetsDemoApp.cpp'],
                                   cpp_args: ['-fPIC'],
                                   include_directories: [osmscoutIncDir, osmscoutmapIncDir, osmscoutmapqtIncDir, osmscoutclientIncDir, osmscoutclientqtIncDir],
-                                  dependencies: [qtClientDep],
+                                  dependencies: [jsonDep, qtClientDep],
                                   link_with: [osmscout, osmscoutmap, osmscoutmapqt, osmscoutclientqt],
                                   install: true,
                                   install_dir: demoInstallDir)

@@ -697,8 +697,8 @@ if(SKIA_FOUND)
   endif()
 endif()
 
-# Find nlohmann_json (header-only, used by MCPServer)
-find_package(nlohmann_json QUIET)
+# nlohmann_json (header-only): system installation, else the vendored copy
+include(nlohmann_json)
 
 # Find httplib (used by MCPServer).
 # Upstream cpp-httplib is normally header-only, but several distributions

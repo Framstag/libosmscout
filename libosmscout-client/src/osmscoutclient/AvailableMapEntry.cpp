@@ -19,7 +19,7 @@
 
 #include <osmscoutclient/AvailableMapEntry.h>
 
-#include <osmscoutclient/json/json.hpp>
+#include <nlohmann/json.hpp>
 
 #include <osmscout/log/Logger.h>
 
