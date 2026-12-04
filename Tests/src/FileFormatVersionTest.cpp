@@ -4,7 +4,7 @@
 #include <osmscout/db/Database.h>
 #include <osmscout/TypeConfig.h>
 #include <osmscoutclient/MapProvider.h>
-#include <osmscoutclient/json/json.hpp>
+#include <nlohmann/json.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 

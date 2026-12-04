@@ -25,7 +25,7 @@
 
 #include <osmscout/util/Time.h>
 
-#include <osmscoutclient/json/json_fwd.hpp>
+#include <nlohmann/json_fwd.hpp>
 
 #include <memory>
 #include <string>

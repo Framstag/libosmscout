@@ -20,7 +20,7 @@ OSMScout2 = executable('OSMScout2',
                      osmscout2Mocs,
                      cpp_args: ['-fPIC'],
                      include_directories: [osmscout2IncDir, osmscoutgpxIncDir, osmscoutclientqtIncDir, osmscoutclientIncDir, osmscoutmapqtIncDir, osmscoutmapIncDir, osmscoutIncDir],
-                     dependencies: [mathDep, openmpDep, qtClientDep],
+                     dependencies: [jsonDep, mathDep, openmpDep, qtClientDep],
                      link_with: [osmscoutgpx, osmscoutclientqt, osmscoutclient, osmscoutmapqt, osmscoutmap, osmscout],
                      install: true)
 
