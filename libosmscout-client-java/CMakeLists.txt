@@ -90,6 +90,11 @@ add_custom_target(java_jar ALL
   DEPENDS ${JAR_FILE}
 )
 
+# The javac rule is an output of both java_compile and java_jar; without an ordering
+# between the targets a parallel build runs the rule twice at once and the two runs
+# delete each other's directories.
+add_dependencies(java_jar java_compile)
+
 # --- C++ shared library ---
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
