@@ -15,14 +15,13 @@ RUN apt-get update && apt-get install -y \
           libglut3.12 libglut-dev \
           libmarisa-dev \
           doxygen \
-          swig openjdk-8-jdk \
+          swig openjdk-17-jdk \
           locales \
           catch2 \
     && rm -rf /var/lib/apt/lists/*
 
 RUN locale-gen en_US.UTF-8
 ENV LANG en_US.utf8
-ENV JAVA_HOME /usr/lib/jvm/java-8-openjdk-amd64/
 ENV QT_QPA_PLATFORM offscreen
 
 RUN apt-get update && apt-get install -y \

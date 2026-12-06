@@ -452,12 +452,16 @@ else
   buildBinding=false
 endif
 
+# The Java client uses java.net.http, which is part of the JDK since version 11.
+buildJava = false
 if javaSupport and jniDep.found()
-  buildJava = true
-  javaModule = import('java')
   javaCompiler = meson.get_compiler('java')
-else
-  buildJava = false
+  if javaCompiler.version().version_compare('>=11')
+    buildJava = true
+    javaModule = import('java')
+  else
+    message('Java client library requires Java 11 or newer, found ' + javaCompiler.version())
+  endif
 endif
 
 buildOSMScout2=buildGpx and buildMapQt and buildClientQt
