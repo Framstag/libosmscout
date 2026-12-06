@@ -107,11 +107,6 @@ set(SOURCE_FILES
 
 set(EXCLUDE_HEADER)
 
-# The import library reads and writes the db.json database metadata, so it needs
-# a JSON implementation. nlohmann_json is required here, not at the top level,
-# so that configurations which do not build the import library do not need it.
-find_package(nlohmann_json REQUIRED)
-
 if(MARISA_FOUND)
     list(APPEND HEADER_FILES include/osmscoutimport/GenTextIndex.h)
     list(APPEND SOURCE_FILES src/osmscoutimport/GenTextIndex.cpp)

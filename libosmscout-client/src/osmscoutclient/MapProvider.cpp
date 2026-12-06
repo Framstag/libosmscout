@@ -19,7 +19,7 @@
 
 #include <osmscoutclient/MapProvider.h>
 
-#include <osmscoutclient/json/json.hpp>
+#include <nlohmann/json.hpp>
 
 namespace osmscout {
 

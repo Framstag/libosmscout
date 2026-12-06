@@ -145,7 +145,6 @@ static const std::set<std::string> allowedDependencies{
     "osmscout.description => osmscout",
     "osmscout.description => osmscout.feature",
 
-    "osmscoutclient => osmscoutclient.json",
     "osmscoutclient => osmscoutclient.private",
     "osmscoutclient => osmscout",
     "osmscoutclient => osmscout.async",
@@ -183,7 +182,6 @@ static const std::set<std::string> allowedDependencies{
     "osmscoutclientqt => osmscoutmap",
     "osmscoutclientqt => osmscoutmapqt",
     "osmscoutclientqt => osmscoutclient",
-    "osmscoutclientqt => osmscoutclient.json",
 
     "osmscoutgpx => osmscout.system",
     "osmscoutgpx => osmscout.async",

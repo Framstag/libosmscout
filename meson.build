@@ -345,8 +345,17 @@ endif
 # cpp-httplib
 httpLibAvailable=compiler.has_header('httplib.h', required: false)
 
-# nlohmann_json
+# nlohmann_json: a system installation is preferred, the copy vendored in
+# dependencies/nlohmann_json is the fallback. Either way the headers are
+# included as <nlohmann/json.hpp>.
 jsonDep = dependency('nlohmann_json', required: false)
+jsonVendored = not jsonDep.found()
+if jsonVendored
+  message('nlohmann_json: system installation not found, using vendored copy')
+  jsonDep = declare_dependency(include_directories: include_directories('dependencies/nlohmann_json'))
+  # public headers of the client library include <nlohmann/json_fwd.hpp>
+  install_subdir('dependencies/nlohmann_json/nlohmann', install_dir: get_option('includedir'))
+endif
 
 # JNI support
 jniDep = dependency('jni', version: '>= 17', required: false)
@@ -537,7 +546,7 @@ if buildTests
     subdir('Tests')
 endif
 
-if httpLibAvailable and jsonDep.found()
+if httpLibAvailable
   subdir('MCPServer')
 endif
 

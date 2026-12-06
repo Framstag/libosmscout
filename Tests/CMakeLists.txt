@@ -620,7 +620,7 @@ set(_lane_eval_sources
 
 add_executable(LaneEvaluation ${_lane_eval_sources})
 set_target_properties(LaneEvaluation PROPERTIES FOLDER "Tests")
-target_link_libraries(LaneEvaluation OSMScout::OSMScout)
+target_link_libraries(LaneEvaluation OSMScout::OSMScout nlohmann_json::nlohmann_json)
 target_include_directories(LaneEvaluation PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 
 if(${OSMSCOUT_BUILD_MAP_CAIRO})

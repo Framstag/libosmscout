@@ -22,7 +22,7 @@
 
 #include <osmscoutclient/ClientImportExport.h>
 
-#include <osmscoutclient/json/json_fwd.hpp>
+#include <nlohmann/json_fwd.hpp>
 
 #include <string>
 #include <vector>

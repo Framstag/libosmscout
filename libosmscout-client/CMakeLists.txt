@@ -1,6 +1,4 @@
 set(HEADER_FILES
-  include/osmscoutclient/json/json.hpp
-  include/osmscoutclient/json/json_fwd.hpp
   include/osmscoutclient/AvailableMapEntry.h
   include/osmscoutclient/FavoriteLocationService.h
   include/osmscoutclient/FavoriteStore.h
@@ -59,6 +57,9 @@ osmscout_library_project(
 	TARGET OSMScout::OSMScout OSMScout::Map
 	SKIP_HEADER
 )
+
+# public headers include <nlohmann/json_fwd.hpp>, so the dependency is transitive
+target_link_libraries(OSMScoutClient nlohmann_json::nlohmann_json)
 
 if (TBB_FOUND)
 	target_link_libraries(OSMScoutClient TBB::tbb)
