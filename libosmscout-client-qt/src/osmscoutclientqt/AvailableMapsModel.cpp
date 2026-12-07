@@ -67,6 +67,11 @@ int AvailableMapsModelMap::getVersion() const
   return version;
 }
 
+std::map<std::string,double> AvailableMapsModelMap::getLanguages() const
+{
+  return languages;
+}
+
 AvailableMapsModel::AvailableMapsModel()
 {
   SettingsRef settings = OSMScoutQt::GetInstance().GetSettings();
@@ -175,6 +180,17 @@ void AvailableMapsModel::listDownloaded(const MapProvider &provider, QNetworkRep
         auto serverDirectory=obj.value("directory");
         auto timestamp=obj.value("timestamp");
         auto version=obj.value("version");
+        auto languagesObj=obj.value("languages");
+
+        std::map<std::string,double> languages;
+        if (languagesObj.isObject()) {
+          QJsonObject languagesJson=languagesObj.toObject();
+          for (auto it=languagesJson.constBegin(); it!=languagesJson.constEnd(); ++it) {
+            if (it.value().isDouble()) {
+              languages[it.key().toStdString()]=it.value().toDouble();
+            }
+          }
+        }
 
         double size=0;
         if (sizeObj.isDouble()){
@@ -194,7 +210,7 @@ void AvailableMapsModel::listDownloaded(const MapProvider &provider, QNetworkRep
 
           append(new AvailableMapsModelMap(name.toString(), map.toString().split('/'), description.toString(),
                                            provider, size, serverDirectory.toString(),
-                                           creation, version.toDouble()));
+                                           creation, version.toDouble(), languages));
         }else{
           qWarning() << "Invalid item:" << obj;
         }

@@ -72,6 +72,16 @@ MapDirectory::MapDirectory(const std::filesystem::path &dir):
         using namespace std::chrono;
         creation = time_point<system_clock, seconds>(seconds(metadataObject["creation"].get<uint64_t>()));
         version = metadataObject["version"].get<uint32_t>();
+
+        if (auto languagesIt = metadataObject.find("languages");
+            languagesIt != metadataObject.end() && languagesIt->is_object()) {
+          for (auto it = languagesIt->begin(); it != languagesIt->end(); ++it) {
+            if (it.value().is_number()) {
+              languages[it.key()] = it.value().get<double>();
+            }
+          }
+        }
+
         metadata = true;
       }
     } catch (const json::exception &e) {

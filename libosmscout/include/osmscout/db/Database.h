@@ -303,6 +303,9 @@ namespace osmscout {
     bool                            basemap=false;            //!< basemap database is optimized for world-wide data, it may contain just
                                                               //!< a subset of the data files optimized for low-zoom map rendering
 
+    std::string                     databaseCommonLanguage;   //!< Most prevalent language of object names in the database.
+                                                              //!< It is used for correct pronunciation of names by TTS engines.
+
     TypeConfigRef                   typeConfig;               //!< Type config for the currently opened map
 
     mutable BoundingBoxDataFileRef  boundingBoxDataFile;            //!< Cached access to the bounding box data file
@@ -397,6 +400,28 @@ namespace osmscout {
 
     std::string GetPath() const;
     TypeConfigRef GetTypeConfig() const;
+
+    /**
+     * Set the most prevalent language of object names in the database.
+     * It is used for correct pronunciation of names by TTS engines.
+     *
+     * @param language ISO 639 language code (for example "cs", "de", "en")
+     */
+    void SetDatabaseCommonLanguage(const std::string& language)
+    {
+      databaseCommonLanguage=language;
+    }
+
+    /**
+     * Most prevalent language of object names in the database.
+     * Empty when the language is unknown.
+     *
+     * @return ISO 639 language code or empty string
+     */
+    std::string GetDatabaseCommonLanguage() const
+    {
+      return databaseCommonLanguage;
+    }
 
     const DatabaseParameter& GetParameter() const
     {
