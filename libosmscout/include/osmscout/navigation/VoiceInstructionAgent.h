@@ -144,9 +144,14 @@ struct OSMSCOUT_API TTSVoiceInstructionPrepareMessage CLASS_FINAL : public Navig
 struct OSMSCOUT_API TTSVoiceInstructionMessage CLASS_FINAL : public NavigationMessage
 {
   std::string message;
+  std::optional<std::string> languageOfNames; // optional language code of the names in the message, if available
+  std::vector<std::string> names; // optional names in the message
 
-  inline TTSVoiceInstructionMessage(const Timestamp& timestamp, std::string &&message):
-    NavigationMessage(timestamp), message(message)
+  TTSVoiceInstructionMessage(const Timestamp& timestamp,
+                             std::string &&message,
+                             const std::optional<std::string> &languageOfNames=std::nullopt,
+                             std::vector<std::string> &&names={}):
+    NavigationMessage(timestamp), message(std::move(message)), languageOfNames(languageOfNames), names(std::move(names))
   {}
 };
 
