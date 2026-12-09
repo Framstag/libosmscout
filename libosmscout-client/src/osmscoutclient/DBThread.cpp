@@ -21,6 +21,7 @@
 #include <osmscoutmap/MapService.h>
 
 #include <osmscoutclient/DBThread.h>
+#include <osmscoutclient/MapDirectory.h>
 #include <osmscoutclient/private/Config.h>
 
 #ifdef OSMSCOUT_HAVE_LIB_MARISA
@@ -30,6 +31,29 @@
 #include <osmscout/log/Logger.h>
 
 namespace osmscout {
+
+namespace {
+
+/**
+ * Language with the highest prevalence in the map metadata.
+ * Returns an empty string when no languages are available.
+ */
+std::string MostPrevalentLanguage(const std::map<std::string,double> &languages)
+{
+  std::string result;
+  double maxPrevalence=0;
+
+  for (const auto &[language, prevalence] : languages) {
+    if (result.empty() || prevalence > maxPrevalence) {
+      result=language;
+      maxPrevalence=prevalence;
+    }
+  }
+
+  return result;
+}
+
+}
 
 DBThread::DBThread(const std::string &basemapLookupDirectory,
                    const std::string &iconDirectory,
@@ -288,6 +312,14 @@ CancelableFuture<bool> DBThread::OnDatabaseListChanged(const std::vector<std::fi
       osmscout::DatabaseRef database = std::make_shared<osmscout::Database>(databaseParameter);
       osmscout::StyleConfigRef styleConfig;
       if (database->Open(databaseDirectory.string())) {
+        MapDirectory mapDirectory(databaseDirectory);
+        std::string commonLanguage=MostPrevalentLanguage(mapDirectory.GetLanguages());
+        if (!commonLanguage.empty()) {
+          database->SetDatabaseCommonLanguage(commonLanguage);
+          log.Debug() << "Database " << databaseDirectory.string()
+                      << " common language: " << commonLanguage;
+        }
+
         osmscout::TypeConfigRef typeConfig=database->GetTypeConfig();
 
         if (typeConfig) {
@@ -602,6 +634,14 @@ void DBThread::LoadBasemap()
     DatabaseRef database = std::make_shared<osmscout::Database>(databaseParameter);
 
     if (database->Open(basemapLookupDirectory, true)) {
+      MapDirectory mapDirectory(basemapLookupDirectory);
+      std::string commonLanguage=MostPrevalentLanguage(mapDirectory.GetLanguages());
+      if (!commonLanguage.empty()) {
+        database->SetDatabaseCommonLanguage(commonLanguage);
+        log.Debug() << "Basemap database " << basemapLookupDirectory
+                    << " common language: " << commonLanguage;
+      }
+
       osmscout::TypeConfigRef typeConfig=database->GetTypeConfig();
 
       osmscout::StyleConfigRef styleConfig;

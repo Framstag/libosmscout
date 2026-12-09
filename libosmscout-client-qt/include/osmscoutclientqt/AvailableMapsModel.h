@@ -30,6 +30,9 @@
 
 #include <osmscoutclientqt/ClientQtImportExport.h>
 
+#include <map>
+#include <string>
+
 namespace osmscout {
 
 /**
@@ -134,14 +137,16 @@ private:
   QString serverDirectory;
   QDateTime creation;
   int version{-1};
+  std::map<std::string,double> languages;
 
 public:
   AvailableMapsModelMap() = default;
 
   AvailableMapsModelMap(const QString &name, const QList<QString> &path, const QString &description, const MapProvider &provider,
-                               uint64_t size, const QString &serverDirectory, const QDateTime &creation, int version):
+                               uint64_t size, const QString &serverDirectory, const QDateTime &creation, int version,
+                               const std::map<std::string,double> &languages = {}):
     AvailableMapsModelItem(name, path, description), provider(provider), size(size), serverDirectory(serverDirectory),
-    creation(creation), version(version) {};
+    creation(creation), version(version), languages(languages) {};
 
   AvailableMapsModelMap(const AvailableMapsModelMap &o) = default;
 
@@ -160,6 +165,13 @@ public:
   QString getServerDirectory() const;
   QDateTime getCreation() const;
   int getVersion() const;
+
+  /**
+   * Languages of object names in the map, with their relative prevalence.
+   * Key is ISO 639 language code (for example "cs", "de", "en"), value is
+   * prevalence in range 0..1. Empty when the provider doesn't provide languages.
+   */
+  std::map<std::string,double> getLanguages() const;
 };
 
 /**

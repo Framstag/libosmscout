@@ -176,6 +176,8 @@ namespace osmscout {
 
     std::map<DatabaseId, std::string> GetDatabaseMapping() const override;
 
+    std::map<DatabaseId, std::string> GetDatabaseCommonLanguageMapping() const override;
+
     std::optional<DatabaseId> GetDatabaseId(const std::string& databasePath) const;
   };
 

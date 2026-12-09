@@ -112,6 +112,7 @@ void NavigationModule::EnsureTTSEngine()
     connect(this, &NavigationModule::initVoiceRequested, ttsEngine, &TTSEngine::initVoice, Qt::QueuedConnection);
     connect(this, &NavigationModule::prepareMessageRequested, ttsEngine, &TTSEngine::prepareMessage, Qt::QueuedConnection);
     connect(this, &NavigationModule::playMessageRequested, ttsEngine, &TTSEngine::playMessage, Qt::QueuedConnection);
+    connect(this, &NavigationModule::playMessageWithNamesRequested, ttsEngine, &TTSEngine::playMessageWithNames, Qt::QueuedConnection);
     connect(ttsEngine, &TTSEngine::playAudioFilesRequest, this, &NavigationModule::playAudio, Qt::QueuedConnection);
 
 #else
@@ -209,8 +210,18 @@ void NavigationModule::ProcessMessages(const std::list<osmscout::NavigationMessa
       if (voice.isValid()) {
         EnsureTTSEngine();
         if (ttsEngine!=nullptr) {
-          QString msg = QString::fromStdString(ttsMessage->message);
-          emit(playMessageRequested(msg));
+          if (ttsMessage->languageOfNames.has_value() && !ttsMessage->names.empty()) {
+            QStringList names;
+            for (const auto &name : ttsMessage->names) {
+              names << QString::fromStdString(name);
+            }
+            emit playMessageWithNamesRequested(QString::fromStdString(ttsMessage->message),
+                                               QString::fromStdString(ttsMessage->languageOfNames.value()),
+                                               names);
+          } else {
+            QString msg = QString::fromStdString(ttsMessage->message);
+            emit playMessageRequested(msg);
+          }
         }
       }
     } else if (auto* laneMessage = dynamic_cast<osmscout::LaneAgent::LaneMessage*>(message.get());

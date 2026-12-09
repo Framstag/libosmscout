@@ -98,6 +98,17 @@ void MapDownloadJob::start()
   mapMetadata["creation"] = (double)map.getCreation().toTime_t();
 #endif
 
+  // Store languages of object names provided by the server. It is used later
+  // to pick the most prevalent language for correct TTS pronunciation.
+  const auto languages=map.getLanguages();
+  if (!languages.empty()) {
+    QJsonObject languagesMetadata;
+    for (const auto &[language, prevalence] : languages) {
+      languagesMetadata[QString::fromStdString(language)] = prevalence;
+    }
+    mapMetadata["languages"] = languagesMetadata;
+  }
+
   QJsonDocument doc(mapMetadata);
   QFile metadataFile(target.filePath(MapDirectory::FileMetadata));
   metadataFile.open(QFile::OpenModeFlag::WriteOnly);

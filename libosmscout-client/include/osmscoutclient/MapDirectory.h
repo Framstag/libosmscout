@@ -26,6 +26,7 @@
 
 #include <vector>
 #include <string>
+#include <map>
 #include <filesystem>
 
 namespace osmscout {
@@ -127,6 +128,16 @@ public:
     return version;
   }
 
+  /**
+   * Languages of object names in the map, with their relative prevalence.
+   * Key is ISO 639 language code (for example "cs", "de", "en"), value is
+   * prevalence in range 0..1. Empty when the metadata doesn't contain languages.
+   */
+  std::map<std::string,double> GetLanguages() const
+  {
+    return languages;
+  }
+
   bool operator<(const MapDirectory &o) const
   {
     if (GetName() == o.GetName()){
@@ -143,6 +154,7 @@ private:
   std::vector<std::string> path;
   Timestamp creation;
   int version{0};
+  std::map<std::string,double> languages;
 };
 
 }

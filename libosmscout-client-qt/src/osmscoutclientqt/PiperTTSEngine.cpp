@@ -26,7 +26,9 @@
 #include <QDataStream>
 #include <QFile>
 #include <QFileInfo>
+#include <QLibrary>
 #include <QMetaObject>
+#include <QRegularExpression>
 #include <QStandardPaths>
 #include <QThread>
 #include <QUrl>
@@ -88,6 +90,88 @@ bool WriteWav(const QString &path, const std::vector<int16_t> &samples, int samp
   file.close();
   return out.status() == QDataStream::Ok;
 }
+
+/**
+ * Minimal runtime binding to the espeak-ng C API that libpiper statically
+ * bundles and exports. Resolving the symbols dynamically keeps espeak-ng a
+ * transitive dependency of the optional libpiper instead of adding another
+ * build and packaging dependency.
+ *
+ * WARNING: This is hacky and fragile, as Piper plan to move away from espeak-ng
+ * in the future and use another phonetizer due the Espeak's GPL license.
+ * But piper do not expose any phonetizer API.
+ */
+struct EspeakApi
+{
+  int (*setVoiceByName)(const char *name){nullptr};
+  const char *(*textToPhonemes)(const void **textptr, int textmode, int phonememode){nullptr};
+
+  bool isAvailable() const
+  {
+    return setVoiceByName != nullptr && textToPhonemes != nullptr;
+  }
+};
+
+const EspeakApi &GetEspeakApi()
+{
+  static const EspeakApi api = [] {
+    EspeakApi result;
+
+    // libpiper is a direct link dependency of this library, so it is already
+    // loaded; resolving by soname returns the same loaded object.
+    QLibrary piper(QStringLiteral("piper"));
+    if (piper.load()) {
+      result.setVoiceByName = reinterpret_cast<int (*)(const char *)>(
+          piper.resolve("espeak_SetVoiceByName"));
+      result.textToPhonemes = reinterpret_cast<const char *(*)(const void **, int, int)>(
+          piper.resolve("espeak_TextToPhonemes"));
+    }
+
+    if (!result.isAvailable()) {
+      log.Warn() << "PiperTTSEngine: espeak-ng symbols are not available, "
+                    "names will be pronounced with the voice language";
+    }
+    return result;
+  }();
+  return api;
+}
+
+/**
+ * Normalize a BCP 47 style language code for espeak-ng ("en_US" -> "en-us").
+ */
+QString NormalizeLanguage(const QString &language)
+{
+  return language.trimmed().toLower().replace(QLatin1Char('_'), QLatin1Char('-'));
+}
+
+/**
+ * Primary language subtag ("cs-CZ" -> "cs").
+ */
+QString PrimaryLanguageSubtag(const QString &language)
+{
+  return NormalizeLanguage(language).section(QLatin1Char('-'), 0, 0);
+}
+
+/**
+ * espeak-ng char mode for UTF-8 input (espeakCHARS_UTF8).
+ */
+constexpr int EspeakCharsUtf8 = 1;
+
+/**
+ * Phonememode producing ASCII mnemonics (as expected inside the embedded
+ * phoneme marker).
+ */
+constexpr int EspeakPhonemeMnemonics = 0;
+
+/**
+ * espeak-ng return code for success.
+ */
+constexpr int EspeakOk = 0;
+
+/**
+ * Start of espeak's embedded phoneme marker: "[" + U+0002.
+ */
+constexpr QChar EspeakPhonemeMarkerStart(0x02);
 
 } // namespace
 
@@ -222,20 +306,169 @@ QString PiperTTSEngine::wavFilePath(const QString &message) const
   return cacheDir.filePath(QString::fromLatin1(hasher.result().toHex()) + ".wav");
 }
 
-QString PiperTTSEngine::prepare(const QString &message)
+bool PiperTTSEngine::ensureEspeakVoice(const QString &language)
+{
+  const EspeakApi &api = GetEspeakApi();
+  if (!api.isAvailable()) {
+    return false;
+  }
+
+  const QString normalized = NormalizeLanguage(language);
+  if (normalized.isEmpty()) {
+    return false;
+  }
+
+  auto it = languageVoiceCache.constFind(normalized);
+  if (it == languageVoiceCache.constEnd()) {
+    // espeak-ng expects its own voice names, which may differ from the
+    // database language code: try the full code first, then the primary
+    // subtag ("en-us" -> "en", "cs-cz" -> "cs").
+    QString voiceName = normalized;
+    if (api.setVoiceByName(voiceName.toUtf8().constData()) != EspeakOk) {
+      voiceName = PrimaryLanguageSubtag(normalized);
+      if (voiceName.isEmpty() ||
+          api.setVoiceByName(voiceName.toUtf8().constData()) != EspeakOk) {
+        voiceName.clear();
+      }
+    }
+    it = languageVoiceCache.insert(normalized, voiceName);
+  }
+
+  if (it.value().isEmpty()) {
+    return false;
+  }
+
+  // Re-select the voice on every call: Piper selects its own voice at the
+  // start of each synthesis, so the previous selection cannot be relied on.
+  return api.setVoiceByName(it.value().toUtf8().constData()) == EspeakOk;
+}
+
+QString PiperTTSEngine::phonemizeName(const QString &name, const QString &language)
+{
+  const QString key = NormalizeLanguage(language) + QChar(0x1f) + name;
+  if (auto it = phonemeCache.constFind(key); it != phonemeCache.constEnd()) {
+    return it.value();
+  }
+
+  const EspeakApi &api = GetEspeakApi();
+  QByteArray utf8 = name.toUtf8();
+  const void *textPtr = utf8.constData();
+  QString phonemes;
+
+  while (textPtr != nullptr) {
+    const char *clause = api.textToPhonemes(&textPtr, EspeakCharsUtf8, EspeakPhonemeMnemonics);
+    if (clause == nullptr) {
+      break;
+    }
+    phonemes += QString::fromLatin1(clause);
+    if (textPtr == nullptr || *static_cast<const char *>(textPtr) == '\0') {
+      break;
+    }
+  }
+
+  phonemeCache.insert(key, phonemes);
+  return phonemes;
+}
+
+QString PiperTTSEngine::applyNamePronunciations(const QString &message,
+                                                const QString &languageOfNames,
+                                                const QStringList &names)
+{
+  if (synthesizer == nullptr || languageOfNames.isEmpty() || names.isEmpty()) {
+    return message;
+  }
+
+  // Names in the language of the voice are phonemized correctly by Piper
+  // itself; only foreign names need explicit phonemes.
+  if (PrimaryLanguageSubtag(languageOfNames) == PrimaryLanguageSubtag(voice.getLangCode())) {
+    return message;
+  }
+
+  if (!ensureEspeakVoice(languageOfNames)) {
+    log.Debug() << "PiperTTSEngine: espeak-ng has no voice for "
+                << NormalizeLanguage(languageOfNames).toStdString()
+                << ", names are not phonemized";
+    return message;
+  }
+
+  QStringList uniqueNames;
+  for (const QString &name : names) {
+    QString trimmed = name.trimmed();
+    if (!trimmed.isEmpty() && !uniqueNames.contains(trimmed)) {
+      uniqueNames << trimmed;
+    }
+  }
+  if (uniqueNames.isEmpty()) {
+    return message;
+  }
+
+  // Longest name first, so that a name that is a prefix of another one does
+  // not win the alternation.
+  std::sort(uniqueNames.begin(), uniqueNames.end(),
+            [](const QString &a, const QString &b) { return a.size() > b.size(); });
+
+  QStringList escapedNames;
+  for (const QString &name : uniqueNames) {
+    escapedNames << QRegularExpression::escape(name);
+  }
+
+  // Match whole words only: a name must not be adjacent to another letter or
+  // digit (e.g. "Praha" must not match inside "PrahaWest").
+  const QRegularExpression pattern(
+      QStringLiteral("(?<![\\p{L}\\p{N}])(?:%1)(?![\\p{L}\\p{N}])").arg(escapedNames.join(QLatin1Char('|'))),
+      QRegularExpression::CaseInsensitiveOption | QRegularExpression::UseUnicodePropertiesOption);
+
+  QString result;
+  qsizetype lastEnd = 0;
+  bool replaced = false;
+
+  QRegularExpressionMatchIterator it = pattern.globalMatch(message);
+  while (it.hasNext()) {
+    const QRegularExpressionMatch match = it.next();
+    const QString name = match.captured(0);
+    const QString phonemes = phonemizeName(name, languageOfNames);
+    if (phonemes.isEmpty()) {
+      // leave the name as plain text; the voice language is used for it
+      continue;
+    }
+
+    result += message.mid(lastEnd, match.capturedStart() - lastEnd);
+    result += QLatin1Char('[');
+    result += EspeakPhonemeMarkerStart;
+    result += phonemes;
+    result += QLatin1String("]]");
+    lastEnd = match.capturedEnd();
+    replaced = true;
+  }
+
+  if (!replaced) {
+    return message;
+  }
+
+  result += message.mid(lastEnd);
+  return result;
+}
+
+QString PiperTTSEngine::prepare(const QString &message,
+                                const QString &languageOfNames,
+                                const QStringList &names)
 {
   if (message.isEmpty()) {
     return {};
   }
 
+  // Phonemize foreign-language names before the cache lookup; the cache is
+  // keyed on the text that is actually synthesized.
+  const QString text = applyNamePronunciations(message, languageOfNames, names);
+
   // already synthesized?
-  if (auto it = cache.find(message); it != cache.end()) {
+  if (auto it = cache.find(text); it != cache.end()) {
     return it.value();
   }
 
-  QString path = wavFilePath(message);
+  QString path = wavFilePath(text);
   if (QFile::exists(path)) {
-    cache.insert(message, path);
+    cache.insert(text, path);
     return path;
   }
 
@@ -253,8 +486,8 @@ QString PiperTTSEngine::prepare(const QString &message)
   emit stateChange(state);
 
   piper_synthesize_options options = piper_default_synthesize_options(synthesizer);
-  if (piper_synthesize_start(synthesizer, message.toUtf8().constData(), &options) != PIPER_OK) {
-    log.Error() << "PiperTTSEngine: failed to start synthesis for \"" << message.toStdString() << "\"";
+  if (piper_synthesize_start(synthesizer, text.toUtf8().constData(), &options) != PIPER_OK) {
+    log.Error() << "PiperTTSEngine: failed to start synthesis for \"" << text.toStdString() << "\"";
     emit error(tr("Failed to start voice synthesis."));
     state = TTSEngineState::Error;
     emit stateChange(state);
@@ -280,7 +513,7 @@ QString PiperTTSEngine::prepare(const QString &message)
   }
 
   if (rc < 0) {
-    log.Error() << "PiperTTSEngine: synthesis failed for \"" << message.toStdString() << "\"";
+    log.Error() << "PiperTTSEngine: synthesis failed for \"" << text.toStdString() << "\"";
     emit error(tr("Voice synthesis failed."));
     state = TTSEngineState::Error;
     emit stateChange(state);
@@ -295,7 +528,7 @@ QString PiperTTSEngine::prepare(const QString &message)
     return {};
   }
 
-  cache.insert(message, path);
+  cache.insert(text, path);
   state = TTSEngineState::Idle;
   emit stateChange(state);
   return path;
@@ -303,12 +536,24 @@ QString PiperTTSEngine::prepare(const QString &message)
 
 void PiperTTSEngine::prepareMessage(QString message)
 {
-  prepare(message);
+  prepare(message, QString(), QStringList());
 }
 
 void PiperTTSEngine::playMessage(QString message)
 {
-  QString path = prepare(message);
+  QString path = prepare(message, QString(), QStringList());
+  if (path.isEmpty()) {
+    return;
+  }
+
+  QList<QUrl> urls;
+  urls << QUrl::fromLocalFile(path);
+  emit playAudioFilesRequest(urls);
+}
+
+void PiperTTSEngine::playMessageWithNames(QString message, QString languageOfNames, QStringList names)
+{
+  QString path = prepare(message, languageOfNames, names);
   if (path.isEmpty()) {
     return;
   }

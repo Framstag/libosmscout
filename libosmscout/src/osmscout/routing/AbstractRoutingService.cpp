@@ -1760,6 +1760,7 @@ namespace osmscout {
   {
     RouteDescriptionRef description=std::make_shared<RouteDescription>();
     description->SetDatabaseMapping(GetDatabaseMapping());
+    description->SetDatabaseCommonLanguageMapping(GetDatabaseCommonLanguageMapping());
 
     if (data.Entries().empty()) {
       return RouteDescriptionResult(description);

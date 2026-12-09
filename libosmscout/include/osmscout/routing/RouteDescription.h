@@ -868,7 +868,14 @@ namespace osmscout {
 
   private:
     std::list<Node> nodes;
+
+    /// map of database id to database path. It is used to load routable objects for a route.
     std::map<DatabaseId, std::string> databaseMapping;
+
+    /// Database common language. It is used for correct pronunciation of object names with TTS engine.
+    /// Single region may contain objects in various languages, even single tag may combine multiple languages (i.e. destination: "Nürnberg; Plzeň")
+    /// So, the result without deeper heuristics will not be perfect, but it is better than nothing. The heuristics may be introduced in the future.
+    std::map<DatabaseId, std::string> databaseCommonLanguageMapping;
 
   public:
     RouteDescription() = default;
@@ -897,6 +904,10 @@ namespace osmscout {
     {
       return nodes;
     }
+
+    void SetDatabaseCommonLanguageMapping(const std::map<DatabaseId, std::string>& databaseCommonLanguageMapping);
+
+    std::map<DatabaseId, std::string> GetDatabaseCommonLanguageMapping() const;
   };
 
   using RouteDescriptionRef = std::shared_ptr<RouteDescription>;

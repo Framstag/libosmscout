@@ -21,6 +21,7 @@
  */
 
 #include <osmscout/navigation/Engine.h>
+#include <osmscout/routing/DBFileOffset.h>
 #include <osmscout/util/Distance.h>
 #include <osmscout/util/Time.h>
 #include <osmscout/lib/CoreImportExport.h>
@@ -32,6 +33,7 @@
 #include <optional>
 #include <variant>
 #include <cstddef>
+#include <map>
 
 namespace osmscout {
 
@@ -142,9 +144,14 @@ struct OSMSCOUT_API TTSVoiceInstructionPrepareMessage CLASS_FINAL : public Navig
 struct OSMSCOUT_API TTSVoiceInstructionMessage CLASS_FINAL : public NavigationMessage
 {
   std::string message;
+  std::optional<std::string> languageOfNames; // optional language code of the names in the message, if available
+  std::vector<std::string> names; // optional names in the message
 
-  inline TTSVoiceInstructionMessage(const Timestamp& timestamp, std::string &&message):
-    NavigationMessage(timestamp), message(message)
+  TTSVoiceInstructionMessage(const Timestamp& timestamp,
+                             std::string &&message,
+                             const std::optional<std::string> &languageOfNames=std::nullopt,
+                             std::vector<std::string> &&names={}):
+    NavigationMessage(timestamp), message(std::move(message)), languageOfNames(languageOfNames), names(std::move(names))
   {}
 };
 
@@ -194,6 +201,7 @@ struct VoiceMessageStruct
   std::optional<std::string> destinationName; // optional name of the destination (town, street...) TODO: propagate language code of the name, if available
   std::optional<std::string> fromName; // optional ref or name of the motorway we are leaving
   std::optional<std::string> toName; // optional ref or name of the motorway we are entering
+  std::optional<std::string> databaseLanguage;
 
   VoiceMessageStruct() = default;
   VoiceMessageStruct(const VoiceMessageStruct&) = default;
@@ -321,6 +329,7 @@ private:
   size_t announcedTriggers{0};
   VoiceMessageStruct lastMessage;
   Distance lastMessagePosition; // where we trigger last message (it is before lastMessage.distance usually)
+  std::map<DatabaseId, std::string> databaseCommonLanguageMapping;
 
 public:
   VoiceInstructionAgent(DistanceUnitSystem units, TTSMessageGeneratorRef ttsMessageGenerator):

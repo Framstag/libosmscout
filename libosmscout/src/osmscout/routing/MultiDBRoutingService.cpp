@@ -549,6 +549,15 @@ namespace osmscout {
     return mapping;
   }
 
+  std::map<DatabaseId, std::string> MultiDBRoutingService::GetDatabaseCommonLanguageMapping() const
+  {
+    std::map<DatabaseId, std::string> mapping;
+    for (const auto &handle:handles){
+      mapping[handle.dbId]=handle.database->GetDatabaseCommonLanguage();
+    }
+    return mapping;
+  }
+
   std::optional<DatabaseId> MultiDBRoutingService::GetDatabaseId(const std::string& databasePath) const
   {
     for (const auto &handle:handles){
