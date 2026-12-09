@@ -542,15 +542,18 @@ std::list<NavigationMessageRef> VoiceInstructionAgent::Process(const NavigationM
       } else {
         assert(voiceType==NavigationVoiceType::TextToSpeech);
         if (auto ttsMessage=ttsMessageGenerator->GenerateMessage(distanceFromStart, callback.nextMessage, callback.thenMessage)) {
-
-          auto namesView = std::array {&callback.nextMessage, &callback.thenMessage}
-                | std::views::transform([](const auto *msg){ return std::array{&msg->destinationName, &msg->fromName, &msg->toName}; })
-                | std::views::join
-                | std::views::filter([](const auto *nameOpt){ return nameOpt->has_value(); })
-                | std::views::transform([](const auto *nameOpt){ return nameOpt->value(); });
-
           std::vector<std::string> names;
-          std::ranges::copy(namesView, std::back_inserter(names));
+
+          if (callback.nextMessage.databaseLanguage) {
+            // when we have no language, there is no reason to provide names, because we don't know how to pronounce them
+            auto namesView = std::array {&callback.nextMessage, &callback.thenMessage}
+              | std::views::transform([](const auto *msg){ return std::array{&msg->destinationName, &msg->fromName, &msg->toName}; })
+              | std::views::join
+              | std::views::filter([](const auto *nameOpt){ return nameOpt->has_value(); })
+              | std::views::transform([](const auto *nameOpt){ return nameOpt->value(); });
+
+            std::ranges::copy(namesView, std::back_inserter(names));
+          }
 
           result.push_back(std::make_shared<TTSVoiceInstructionMessage>(
             positionMessage->timestamp, std::move(*ttsMessage), callback.nextMessage.databaseLanguage, std::move(names)));

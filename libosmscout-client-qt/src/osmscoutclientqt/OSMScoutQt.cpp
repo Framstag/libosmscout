@@ -245,6 +245,7 @@ void OSMScoutQt::RegisterQmlTypes(const char *uri,
   qRegisterMetaType<VoicePlayer::PlaybackState>("VoicePlayer::PlaybackState");
   qRegisterMetaType<Voice>("Voice");
   qRegisterMetaType<TTSEngine::TTSEngineState>("TTSEngine::TTSEngineState");
+  qRegisterMetaType<QList<QUrl>>("QList<QUrl>");
 
   // register osmscout types for usage in QML
   qmlRegisterType<AvailableMapsModel>(uri, versionMajor, versionMinor, "AvailableMapsModel");

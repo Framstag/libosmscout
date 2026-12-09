@@ -87,6 +87,16 @@ public slots:
    */
   virtual void playMessage(QString message) = 0;
 
+  /**
+   * Prepare the message (when it is not cached yet) and play it right away.
+   * Runs asynchronously on the engine thread.
+   *
+   * @param message the message to synthesize and play
+   * @param languageOfNames language code of the names in the message
+   * @param names optional names in the message
+   */
+  virtual void playMessageWithNames(QString message, QString languageOfNames, QStringList names) = 0;
+
 signals:
   void playAudioFilesRequest(const QList<QUrl> &audioFiles);
 
