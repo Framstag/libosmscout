@@ -25,6 +25,7 @@
 
 #include <QDir>
 #include <QHash>
+#include <QSet>
 #include <QString>
 
 // forward declaration of the opaque Piper synthesizer, so that piper.h is not
@@ -117,6 +118,8 @@ private:
    */
   void closeSynthesizer();
 
+  static QSet<QChar> LoadPhonemes(const QString & jsonPath);
+
 private:
   QDir    cacheDir;       //!< cache directory holding synthesized WAV files
   QString espeakDataPath; //!< path to the espeak-ng data directory required by Piper
@@ -124,6 +127,8 @@ private:
   QString voiceId;        //!< identifier of the loaded voice (name + directory), part of the sample hash
 
   piper_synthesizer *synthesizer{nullptr}; //!< active Piper synthesizer, nullptr when no voice is loaded
+
+  QSet<QChar> voicePhonemes; //!< phonemes supported by the loaded voice
 
   QHash<QString, QString> cache; //!< message (after name phonemization) -> WAV file path
 

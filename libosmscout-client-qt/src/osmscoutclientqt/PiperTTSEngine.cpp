@@ -38,6 +38,8 @@
 #include <vector>
 
 #include <piper.h>
+#include <QJsonDocument>
+#include <QJsonObject>
 
 namespace osmscout {
 
@@ -283,11 +285,44 @@ void PiperTTSEngine::initVoice(const Voice &voice)
     emit error(tr("Failed to load the voice model \"%1\".").arg(voice.getName()));
     state = TTSEngineState::Error;
     emit stateChange(state);
-  } else {
-    log.Debug() << "PiperTTSEngine: loaded Piper voice model " << modelPath.toStdString();
-    state = TTSEngineState::Idle;
-    emit stateChange(state);
+    return;
   }
+
+  // load phonemes of the voice (phoneme_id_map in config json), so that we can check if a name's phonemes are supported
+  voicePhonemes = LoadPhonemes(configPath);
+
+  log.Debug() << "PiperTTSEngine: loaded Piper voice model " << modelPath.toStdString();
+  state = TTSEngineState::Idle;
+  emit stateChange(state);
+}
+
+QSet<QChar> PiperTTSEngine::LoadPhonemes(const QString & jsonPath)
+{
+  QSet<QChar> phonemes;
+  QFile file(jsonPath);
+  if (!file.open(QIODevice::ReadOnly)) {
+    log.Error() << "failed to open voice config " << jsonPath.toStdString();
+    return phonemes;
+  }
+  QJsonDocument doc = QJsonDocument::fromJson(file.readAll());
+  if (!doc.isObject()) {
+    log.Error() << "voice config is not a JSON object " << jsonPath.toStdString();
+    return phonemes;
+  }
+  QJsonObject obj = doc.object();
+  if (!obj.contains("phoneme_id_map") || !obj["phoneme_id_map"].isObject()) {
+    log.Error() << "voice config does not contain phoneme_id_map " << jsonPath.toStdString();
+    return phonemes;
+  }
+  QJsonObject phonemeMap = obj["phoneme_id_map"].toObject();
+  for (const QString &key : phonemeMap.keys()) {
+    if (key.length()!=1) {
+      log.Error() << "voice config phoneme_id_map key is not a single character: " << key.toStdString();
+      continue;
+    }
+    phonemes.insert(key[0]);
+  }
+  return phonemes;
 }
 
 Voice PiperTTSEngine::getVoice()
@@ -429,6 +464,11 @@ QString PiperTTSEngine::applyNamePronunciations(const QString &message,
     const QString phonemes = phonemizeName(name, languageOfNames);
     if (phonemes.isEmpty()) {
       // leave the name as plain text; the voice language is used for it
+      continue;
+    }
+    // check that all phonemes are supported by the voice; if not, leave the name as plain text
+    if (!std::all_of(phonemes.begin(), phonemes.end(), [&](QChar c){ return voicePhonemes.contains(c); })) {
+      log.Warn() << "Some phonemes of name \"" << name.toStdString() << "\" are not supported by the voice, leaving it as plain text";
       continue;
     }
 
