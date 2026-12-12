@@ -143,18 +143,6 @@ struct OSMSCOUT_API TTSMessage
   std::vector<std::string> names;
 };
 
-/** Some TTS engines may have high latency, this message signalize that message may be prepared, but not played yet. */
-// TODO: Voice instruction agent never emits this message, do we really need it for some TTS engines? Piper is pretty fast.
-struct OSMSCOUT_API TTSVoiceInstructionPrepareMessage CLASS_FINAL : public NavigationMessage
-{
-  TTSMessage message;
-  std::optional<std::string> languageOfNames; // optional language code of the names in the message, if available
-
-  inline TTSVoiceInstructionPrepareMessage(const Timestamp& timestamp, TTSMessage &&message, const std::optional<std::string> &languageOfNames):
-    NavigationMessage(timestamp), message(std::move(message)), languageOfNames(languageOfNames)
-  {}
-};
-
 /** This message should be played right away. */
 struct OSMSCOUT_API TTSVoiceInstructionMessage CLASS_FINAL : public NavigationMessage
 {

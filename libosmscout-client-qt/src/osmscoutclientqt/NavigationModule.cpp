@@ -194,16 +194,6 @@ void NavigationModule::ProcessMessages(const std::list<osmscout::NavigationMessa
         assert(mediaPlayer);
         playerStateChanged(mediaPlayer->playbackState());
       }
-    } else if (auto ttsPrepareMessage = dynamic_cast<osmscout::TTSVoiceInstructionPrepareMessage*>(message.get());
-               ttsPrepareMessage != nullptr) {
-
-      if (voice.isValid()) {
-        EnsureTTSEngine();
-        if (ttsEngine!=nullptr) {
-          QString msg = QString::fromStdString(ttsPrepareMessage->message.message);
-          emit prepareMessageRequested(msg);
-        }
-      }
     } else if (auto ttsMessage = dynamic_cast<osmscout::TTSVoiceInstructionMessage*>(message.get());
                ttsMessage != nullptr) {
 
