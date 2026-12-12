@@ -144,6 +144,19 @@ std::optional<TTSMessage> TTSMessageGeneratorQt::LeaveMotorwayPhrase(const Voice
 
 std::optional<TTSMessage> TTSMessageGeneratorQt::MotorwayChangePhrase(const VoiceMessageStruct &message) const
 {
+  // prefer to use highway ref instead of the name
+  if (message.fromRef && message.toRef) {
+    // do not put Refs to the names
+    return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Motorway change from %1 to %2"))
+        .arg(QString::fromStdString(*message.fromRef))
+        .arg(QString::fromStdString(*message.toRef)));
+  }
+  if (message.toRef) {
+    // do not put Ref to the names
+    return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Motorway change to %1"))
+        .arg(QString::fromStdString(*message.toRef)));
+  }
+
   if (message.fromName && message.toName) {
     return TTSMessage{
       .message = Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Motorway change from %1 to %2"))
@@ -153,12 +166,6 @@ std::optional<TTSMessage> TTSMessageGeneratorQt::MotorwayChangePhrase(const Voic
       .names = { *message.fromName, *message.toName },
     };
   }
-  if (message.fromRef && message.toRef) {
-    // do not put Refs to the names
-    return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Motorway change from %1 to %2"))
-        .arg(QString::fromStdString(*message.fromRef))
-        .arg(QString::fromStdString(*message.toRef)));
-  }
   if (message.toName) {
     return TTSMessage{
       .message = Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Motorway change to %1"))
@@ -166,11 +173,6 @@ std::optional<TTSMessage> TTSMessageGeneratorQt::MotorwayChangePhrase(const Voic
         .toStdString(),
       .names = { *message.toName },
     };
-  }
-  if (message.toRef) {
-    // do not put Ref to the names
-    return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Motorway change to %1"))
-        .arg(QString::fromStdString(*message.toRef)));
   }
   return std::nullopt;
 }
