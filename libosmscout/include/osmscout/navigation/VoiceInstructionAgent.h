@@ -130,28 +130,41 @@ struct OSMSCOUT_API SampleVoiceInstructionMessage CLASS_FINAL : public Navigatio
   {}
 };
 
-/** Some TTS engines may have high latency, this message signalize that message may be prepared, but not played yet. */
-struct OSMSCOUT_API TTSVoiceInstructionPrepareMessage CLASS_FINAL : public NavigationMessage
+struct OSMSCOUT_API TTSMessage
 {
   std::string message;
 
-  inline TTSVoiceInstructionPrepareMessage(const Timestamp& timestamp, std::string &&message):
-    NavigationMessage(timestamp), message(message)
+  /** List of all names used in the message.
+   * It is used for proper pronunciation of the names in TTS engines, that support it (e.g. Piper),
+   * as the language of the names may be different from the language used by the TTS engine.
+   * \note: do not include Refs, like motorway numbers (B1, A40) or exit numbers (42),
+   *   it is better to pronounce them in the TTS engine language, than in the name language.
+   */
+  std::vector<std::string> names;
+};
+
+/** Some TTS engines may have high latency, this message signalize that message may be prepared, but not played yet. */
+// TODO: Voice instruction agent never emits this message, do we really need it for some TTS engines? Piper is pretty fast.
+struct OSMSCOUT_API TTSVoiceInstructionPrepareMessage CLASS_FINAL : public NavigationMessage
+{
+  TTSMessage message;
+  std::optional<std::string> languageOfNames; // optional language code of the names in the message, if available
+
+  inline TTSVoiceInstructionPrepareMessage(const Timestamp& timestamp, TTSMessage &&message, const std::optional<std::string> &languageOfNames):
+    NavigationMessage(timestamp), message(std::move(message)), languageOfNames(languageOfNames)
   {}
 };
 
 /** This message should be played right away. */
 struct OSMSCOUT_API TTSVoiceInstructionMessage CLASS_FINAL : public NavigationMessage
 {
-  std::string message;
+  TTSMessage message;
   std::optional<std::string> languageOfNames; // optional language code of the names in the message, if available
-  std::vector<std::string> names; // optional names in the message
 
   TTSVoiceInstructionMessage(const Timestamp& timestamp,
-                             std::string &&message,
-                             const std::optional<std::string> &languageOfNames=std::nullopt,
-                             std::vector<std::string> &&names={}):
-    NavigationMessage(timestamp), message(std::move(message)), languageOfNames(languageOfNames), names(std::move(names))
+                             TTSMessage &&message,
+                             const std::optional<std::string> &languageOfNames ):
+    NavigationMessage(timestamp), message(std::move(message)), languageOfNames(languageOfNames)
   {}
 };
 
@@ -198,9 +211,12 @@ struct VoiceMessageStruct
 
   // type==LeaveMotorway*
   std::optional<std::string> exitRef; // optional exit reference for LeaveMotorway*
-  std::optional<std::string> destinationName; // optional name of the destination (town, street...) TODO: propagate language code of the name, if available
+  std::optional<std::vector<std::string>> destinationNames; // optional name of the destination (town, street...), when not nullopt, vector must not be empty
+  std::optional<std::string> destinationRef;
   std::optional<std::string> fromName; // optional ref or name of the motorway we are leaving
+  std::optional<std::string> fromRef;
   std::optional<std::string> toName; // optional ref or name of the motorway we are entering
+  std::optional<std::string> toRef;
   std::optional<std::string> databaseLanguage;
 
   VoiceMessageStruct() = default;
@@ -225,7 +241,7 @@ struct VoiceMessageStruct
     return type==other.type &&
           distance==other.distance &&
           exitNumber==other.exitNumber &&
-          exitRef==other.exitRef && destinationName==other.destinationName &&
+          exitRef==other.exitRef && destinationNames==other.destinationNames &&
           fromName==other.fromName && toName==other.toName;
   }
 
@@ -268,11 +284,11 @@ public:
    *        controls the wording (e.g. a short roundabout phrase when close).
    * @param message the maneuver to announce
    * @param then optional following maneuver, only announced when close enough
-   * @return the message text, or std::nullopt when there is nothing to say
+   * @return the message data for tts engine, or std::nullopt when there is nothing to say
    */
-  virtual std::optional<std::string> GenerateMessage(const Distance &distanceFromStart,
-                                                     const VoiceMessageStruct &message,
-                                                     const VoiceMessageStruct &then) = 0;
+  virtual std::optional<TTSMessage> GenerateMessage(const Distance &distanceFromStart,
+                                                    const VoiceMessageStruct &message,
+                                                    const VoiceMessageStruct &then) = 0;
 };
 
 using TTSMessageGeneratorRef = std::shared_ptr<TTSMessageGenerator>;
@@ -295,9 +311,9 @@ public:
   {
   };
 
-  std::optional<std::string> GenerateMessage([[maybe_unused]] const Distance &distanceFromStart,
-                                             [[maybe_unused]] const VoiceMessageStruct &message,
-                                             [[maybe_unused]] const VoiceMessageStruct &then) override
+  std::optional<TTSMessage> GenerateMessage([[maybe_unused]] const Distance &distanceFromStart,
+                                            [[maybe_unused]] const VoiceMessageStruct &message,
+                                            [[maybe_unused]] const VoiceMessageStruct &then) override
   {
     return std::nullopt;
   }

@@ -24,6 +24,7 @@
 #include <osmscout/log/Logger.h>
 #include <osmscout/util/Distance.h>
 #include <osmscout/util/Time.h>
+#include <osmscout/util/String.h>
 #include <osmscout/system/Compiler.h>
 #include <osmscout/OSMScoutTypes.h>
 
@@ -32,6 +33,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <ranges>
+#include <vector>
 
 namespace osmscout {
 
@@ -88,17 +90,17 @@ public:
         exitRef = motorwayJunctionDescription->GetJunctionDescription()->GetRef();
     }
 
-    std::optional<std::string> destinationName;
+    std::optional<std::vector<std::string>> destinationNames;
     if (destinationDescription && !destinationDescription->GetDescription().empty()) {
-      destinationName = destinationDescription->GetDescription();
+      const auto nameList = SplitString(destinationDescription->GetDescription(), ";");
+      if (!nameList.empty()) {
+        destinationNames = std::vector(nameList.begin(), nameList.end());
+      }
     }
 
-    auto GetRefOrName = [](const RouteDescription::NameDescriptionRef& nameDescription) -> std::optional<std::string> {
+    auto GetName = [](const RouteDescription::NameDescriptionRef& nameDescription) -> std::optional<std::string> {
       if (!nameDescription) {
         return std::nullopt;
-      }
-      if (!nameDescription->GetRef().empty()) {
-        return nameDescription->GetRef();
       }
       if (!nameDescription->GetName().empty()) {
         return nameDescription->GetName();
@@ -106,12 +108,24 @@ public:
       return std::nullopt;
     };
 
-    auto ConstructMessage = [this, &type, &exitRef, &destinationName, &fromDescription, &toDescription, &GetRefOrName] {
+    auto GetRef = [](const RouteDescription::NameDescriptionRef& nameDescription) -> std::optional<std::string> {
+      if (!nameDescription) {
+        return std::nullopt;
+      }
+      if (!nameDescription->GetRef().empty()) {
+        return nameDescription->GetRef();
+      }
+      return std::nullopt;
+    };
+
+    auto ConstructMessage = [this, &type, &exitRef, &destinationNames, &fromDescription, &toDescription, &GetRef, &GetName] {
       VoiceMessageStruct message{type, distance};
       message.exitRef = std::move(exitRef);
-      message.destinationName = std::move(destinationName);
-      message.fromName = GetRefOrName(fromDescription);
-      message.toName = GetRefOrName(toDescription);
+      message.destinationNames = std::move(destinationNames);
+      message.fromName = GetName(fromDescription);
+      message.fromRef = GetRef(fromDescription);
+      message.toName = GetName(toDescription);
+      message.toRef = GetRef(toDescription);
       message.databaseLanguage = databaseLanguage.empty() ? std::nullopt : std::optional(databaseLanguage);
 
       if (suggestedLaneDescription && laneDescription) {
@@ -461,7 +475,7 @@ std::list<NavigationMessageRef> VoiceInstructionAgent::Process(const NavigationM
       assert(voiceType==NavigationVoiceType::TextToSpeech);
       if (auto ttsMessage=ttsMessageGenerator->GenerateMessage(Distance::Zero(), VoiceMessageStruct(VoiceMessageStruct::Type::GpsFound, Distance::Zero()),VoiceMessageStruct())) {
         result.push_back(std::make_shared<TTSVoiceInstructionMessage>(
-          positionMessage->timestamp, std::move(*ttsMessage)));
+          positionMessage->timestamp, std::move(*ttsMessage), std::nullopt));
       }
     }
     prevGpsSignal = gpsSignal;
@@ -475,7 +489,7 @@ std::list<NavigationMessageRef> VoiceInstructionAgent::Process(const NavigationM
       assert(voiceType==NavigationVoiceType::TextToSpeech);
       if (auto ttsMessage=ttsMessageGenerator->GenerateMessage(Distance::Zero(), VoiceMessageStruct(VoiceMessageStruct::Type::GpsLost, Distance::Zero()),VoiceMessageStruct())) {
         result.push_back(std::make_shared<TTSVoiceInstructionMessage>(
-          positionMessage->timestamp, std::move(*ttsMessage)));
+          positionMessage->timestamp, std::move(*ttsMessage), std::nullopt));
       }
     }
     prevGpsSignal = gpsSignal;
@@ -542,21 +556,8 @@ std::list<NavigationMessageRef> VoiceInstructionAgent::Process(const NavigationM
       } else {
         assert(voiceType==NavigationVoiceType::TextToSpeech);
         if (auto ttsMessage=ttsMessageGenerator->GenerateMessage(distanceFromStart, callback.nextMessage, callback.thenMessage)) {
-          std::vector<std::string> names;
-
-          if (callback.nextMessage.databaseLanguage) {
-            // when we have no language, there is no reason to provide names, because we don't know how to pronounce them
-            auto namesView = std::array {&callback.nextMessage, &callback.thenMessage}
-              | std::views::transform([](const auto *msg){ return std::array{&msg->destinationName, &msg->fromName, &msg->toName}; })
-              | std::views::join
-              | std::views::filter([](const auto *nameOpt){ return nameOpt->has_value(); })
-              | std::views::transform([](const auto *nameOpt){ return nameOpt->value(); });
-
-            std::ranges::copy(namesView, std::back_inserter(names));
-          }
-
           result.push_back(std::make_shared<TTSVoiceInstructionMessage>(
-            positionMessage->timestamp, std::move(*ttsMessage), callback.nextMessage.databaseLanguage, std::move(names)));
+            positionMessage->timestamp, std::move(*ttsMessage), callback.nextMessage.databaseLanguage));
         }
       }
       announcedTriggers = active;

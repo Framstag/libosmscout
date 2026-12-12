@@ -27,6 +27,9 @@
 #include <QLocale>
 #include <QStandardPaths>
 
+#include <optional>
+#include <vector>
+
 namespace osmscout {
 
 TTSMessageGeneratorQt::TTSMessageGeneratorQt(const QString &translationDir):
@@ -83,72 +86,121 @@ QString TTSMessageGeneratorQt::Translate(const char *sourceText) const
   return QString::fromUtf8(sourceText);
 }
 
-QString TTSMessageGeneratorQt::LeaveMotorwayPhrase(const VoiceMessageStruct &message) const
+std::optional<TTSMessage> TTSMessageGeneratorQt::SimpleTTSMessage(const QString &message)
 {
-  if (message.exitRef.has_value() && message.destinationName.has_value()) {
+  return TTSMessage{
+    .message = message.toStdString(),
+    .names = {},
+  };
+}
+
+std::optional<TTSMessage> TTSMessageGeneratorQt::LeaveMotorwayPhrase(const VoiceMessageStruct &message) const
+{
+  auto ConcatenateNames = [](const std::vector<std::string> &names) -> QString {
+    QStringList nameList;
+    for (const auto &name : names) {
+      nameList << QString::fromStdString(name);
+    }
+    return nameList.join(QLatin1String("; "));
+  };
+
+  if (message.exitRef.has_value() && message.destinationNames.has_value()) {
     //: e.g. "Leave the motorway at exit 42 towards Springfield"
-    return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Leave the motorway at exit %1 towards %2"))
+    return TTSMessage{
+      .message = Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Leave the motorway at exit %1 towards %2"))
         .arg(QString::fromStdString(*message.exitRef))
-        .arg(QString::fromStdString(*message.destinationName));
+        .arg(ConcatenateNames(*message.destinationNames))
+        .toStdString(),
+      .names = *message.destinationNames,
+    };
   }
   if (message.exitRef.has_value()) {
     //: e.g. "Leave the motorway at exit 42"
-    return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Leave the motorway at exit %1"))
-        .arg(QString::fromStdString(*message.exitRef));
+    return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Leave the motorway at exit %1"))
+        .arg(QString::fromStdString(*message.exitRef)));
   }
-  if (message.destinationName.has_value() && !message.destinationName->empty()) {
+  if (message.destinationNames.has_value()) {
+    assert(!message.destinationNames->empty());
     //: e.g. "Leave the motorway towards Springfield"
-    return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Leave the motorway towards %1"))
-        .arg(QString::fromStdString(*message.destinationName));
+    return TTSMessage{
+      .message = Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Leave the motorway towards %1"))
+        .arg(ConcatenateNames(*message.destinationNames))
+        .toStdString(),
+      .names = *message.destinationNames,
+    };
   }
 
   using Type = VoiceMessageStruct::Type;
 
   switch (message.type) {
     case Type::LeaveMotorwayLeft:
-      return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Leave the motorway on the left"));
+      return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Leave the motorway on the left")));
     case Type::LeaveMotorwayRight:
-      return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Leave the motorway on the right"));
+      return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Leave the motorway on the right")));
     default:
-      return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Leave the motorway"));
+      return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Leave the motorway")));
   }
 }
 
-QString TTSMessageGeneratorQt::Phrase(const VoiceMessageStruct &message, bool shortRoundaboutMessage) const
+std::optional<TTSMessage> TTSMessageGeneratorQt::MotorwayChangePhrase(const VoiceMessageStruct &message) const
+{
+  if (message.fromName && message.toName) {
+    return TTSMessage{
+      .message = Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Motorway change from %1 to %2"))
+        .arg(QString::fromStdString(*message.fromName))
+        .arg(QString::fromStdString(*message.toName))
+        .toStdString(),
+      .names = { *message.fromName, *message.toName },
+    };
+  }
+  if (message.fromRef && message.toRef) {
+    // do not put Refs to the names
+    return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Motorway change from %1 to %2"))
+        .arg(QString::fromStdString(*message.fromRef))
+        .arg(QString::fromStdString(*message.toRef)));
+  }
+  if (message.toName) {
+    return TTSMessage{
+      .message = Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Motorway change to %1"))
+        .arg(QString::fromStdString(*message.toName))
+        .toStdString(),
+      .names = { *message.toName },
+    };
+  }
+  if (message.toRef) {
+    // do not put Ref to the names
+    return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Motorway change to %1"))
+        .arg(QString::fromStdString(*message.toRef)));
+  }
+  return std::nullopt;
+}
+
+std::optional<TTSMessage> TTSMessageGeneratorQt::Phrase(const VoiceMessageStruct &message, bool shortRoundaboutMessage) const
 {
   using Type = VoiceMessageStruct::Type;
 
   switch (message.type) {
     case Type::GpsFound:
-      return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "GPS signal found"));
+      return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "GPS signal found")));
     case Type::GpsLost:
-      return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "GPS signal lost"));
+      return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "GPS signal lost")));
 
     case Type::TargetReached:
-      return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "You have reached your destination"));
+      return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "You have reached your destination")));
 
     case Type::SharpLeft:
-      return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Turn sharply left"));
+      return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Turn sharply left")));
     case Type::TurnLeft:
-      return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Turn left"));
+      return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Turn left")));
     case Type::StraightOn:
-      return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Continue straight ahead"));
+      return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Continue straight ahead")));
     case Type::TurnRight:
-      return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Turn right"));
+      return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Turn right")));
     case Type::SharpRight:
-      return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Turn sharply right"));
+      return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Turn sharply right")));
 
     case Type::MotorwayChange:
-      if (message.fromName && message.toName) {
-        return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Motorway change from %1 to %2"))
-          .arg(QString::fromStdString(*message.fromName))
-          .arg(QString::fromStdString(*message.toName));
-      }
-      if (message.toName) {
-        return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Motorway change to %1"))
-          .arg(QString::fromStdString(*message.toName));
-      }
-      return "";
+      return MotorwayChangePhrase(message);
     case Type::LeaveMotorway:
     case Type::LeaveMotorwayLeft:
     case Type::LeaveMotorwayRight:
@@ -160,38 +212,38 @@ QString TTSMessageGeneratorQt::Phrase(const VoiceMessageStruct &message, bool sh
       if (shortRoundaboutMessage) {
         switch (message.exitNumber) {
           case 1:
-            return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Take the first exit"));
+            return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Take the first exit")));
           case 2:
-            return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Take the second exit"));
+            return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Take the second exit")));
           case 3:
-            return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Take the third exit"));
+            return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Take the third exit")));
           case 4:
-            return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Take the fourth exit"));
+            return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Take the fourth exit")));
           case 5:
-            return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Take the fifth exit"));
+            return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Take the fifth exit")));
           case 6:
-            return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Take the sixth exit"));
+            return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Take the sixth exit")));
           default:
-            return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Take the %n. exit"))
-              .arg(message.exitNumber);
+            return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "Take the %n. exit"))
+              .arg(message.exitNumber));
         }
       } else {
         switch (message.exitNumber) {
           case 1:
-            return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "At the roundabout, take the first exit"));
+            return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "At the roundabout, take the first exit")));
           case 2:
-            return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "At the roundabout, take the second exit"));
+            return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "At the roundabout, take the second exit")));
           case 3:
-            return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "At the roundabout, take the third exit"));
+            return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "At the roundabout, take the third exit")));
           case 4:
-            return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "At the roundabout, take the fourth exit"));
+            return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "At the roundabout, take the fourth exit")));
           case 5:
-            return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "At the roundabout, take the fifth exit"));
+            return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "At the roundabout, take the fifth exit")));
           case 6:
-            return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "At the roundabout, take the sixth exit"));
+            return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "At the roundabout, take the sixth exit")));
           default:
-            return Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "At the roundabout, take the %n. exit"))
-              .arg(message.exitNumber);
+            return SimpleTTSMessage(Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "At the roundabout, take the %n. exit"))
+              .arg(message.exitNumber));
         }
       }
 
@@ -225,9 +277,9 @@ QString TTSMessageGeneratorQt::DistancePhrase(double distanceInUnits) const
       .arg(unit);
 }
 
-std::optional<std::string> TTSMessageGeneratorQt::GenerateMessage(const Distance &distanceFromStart,
-                                                                  const VoiceMessageStruct &message,
-                                                                  const VoiceMessageStruct &then)
+std::optional<TTSMessage> TTSMessageGeneratorQt::GenerateMessage(const Distance &distanceFromStart,
+                                                                 const VoiceMessageStruct &message,
+                                                                 const VoiceMessageStruct &then)
 {
   using Type = VoiceMessageStruct::Type;
 
@@ -247,39 +299,42 @@ std::optional<std::string> TTSMessageGeneratorQt::GenerateMessage(const Distance
   bool shortRoundaboutMessage = message.type == Type::LeaveRoundabout &&
                                 distanceInUnits < 120;
 
-  QString maneuver = Phrase(message, shortRoundaboutMessage);
-  if (maneuver.isEmpty()) {
+  std::optional<TTSMessage> maneuver = Phrase(message, shortRoundaboutMessage);
+  if (!maneuver) {
     // nothing to say (Silent)
     return std::nullopt;
   }
 
-  QString phrase = maneuver;
+  std::optional<TTSMessage> phrase = maneuver;
 
   // announce the distance, unless the maneuver is very close (only for cars)
   bool skipDistanceInformation = (distanceInUnits < 80 && vehicle == vehicleCar);
   if (!skipDistanceInformation) {
     QString distancePhrase = DistancePhrase(distanceInUnits);
     //: combine distance and maneuver, e.g. "After 300 meters, turn left"
-    phrase = Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "%1, %2"))
-                 .arg(distancePhrase, maneuver);
+    maneuver->message = Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "%1, %2"))
+                 .arg(distancePhrase, QString::fromStdString(maneuver->message))
+                 .toStdString();
   }
 
   if (then) {
     // only announce the following maneuver when it is close to this one
     Distance thenDistance = then.distance - message.distance;
     if (thenDistance <= Meters(200)) {
-      QString thenPhrase = Phrase(then, /*shortRoundaboutMessage*/ true);
-      if (!thenPhrase.isEmpty()) {
+      std::optional<TTSMessage> thenPhrase = Phrase(then, /*shortRoundaboutMessage*/ true);
+      if (thenPhrase) {
         //: %1 is the following maneuver, e.g. "Turn left, then turn right".
-        phrase = Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "%1, then %2"))
-                     .arg(phrase)
-                     .arg(thenPhrase);
+        phrase->message = Translate(QT_TRANSLATE_NOOP("TTSMessageGeneratorQt", "%1, then %2"))
+                     .arg(QString::fromStdString(phrase->message))
+                     .arg(QString::fromStdString(thenPhrase->message))
+                     .toStdString();
+        phrase->names.insert(phrase->names.end(), thenPhrase->names.begin(), thenPhrase->names.end());
       }
     }
   }
-  phrase += "."; // always add end dot for better TTS phrase
+  phrase->message = phrase->message + "."; // always add end dot for better TTS phrase
 
-  return phrase.toStdString();
+  return phrase;
 }
 
 }

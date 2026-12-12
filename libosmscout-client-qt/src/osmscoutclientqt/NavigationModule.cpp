@@ -30,7 +30,7 @@
 #include <QDateTime>
 #include <QDir>
 #include <QDebug>
-
+#include <QStringList>
 
 namespace osmscout {
 
@@ -200,7 +200,7 @@ void NavigationModule::ProcessMessages(const std::list<osmscout::NavigationMessa
       if (voice.isValid()) {
         EnsureTTSEngine();
         if (ttsEngine!=nullptr) {
-          QString msg = QString::fromStdString(ttsPrepareMessage->message);
+          QString msg = QString::fromStdString(ttsPrepareMessage->message.message);
           emit prepareMessageRequested(msg);
         }
       }
@@ -210,16 +210,16 @@ void NavigationModule::ProcessMessages(const std::list<osmscout::NavigationMessa
       if (voice.isValid()) {
         EnsureTTSEngine();
         if (ttsEngine!=nullptr) {
-          if (ttsMessage->languageOfNames.has_value() && !ttsMessage->names.empty()) {
+          if (ttsMessage->languageOfNames.has_value() && !ttsMessage->message.names.empty()) {
             QStringList names;
-            for (const auto &name : ttsMessage->names) {
+            for (const auto &name : ttsMessage->message.names) {
               names << QString::fromStdString(name);
             }
-            emit playMessageWithNamesRequested(QString::fromStdString(ttsMessage->message),
+            emit playMessageWithNamesRequested(QString::fromStdString(ttsMessage->message.message),
                                                QString::fromStdString(ttsMessage->languageOfNames.value()),
                                                names);
           } else {
-            QString msg = QString::fromStdString(ttsMessage->message);
+            QString msg = QString::fromStdString(ttsMessage->message.message);
             emit playMessageRequested(msg);
           }
         }
