@@ -237,3 +237,38 @@ failure of that check.
 - **WHEN** the check runs
 - **THEN** it SHALL report the configuration as usable
 - **AND** it SHALL not download or import anything
+
+### Requirement: The serve image bounds one client's share of the link
+
+The serve image SHALL bound what one client can take of the link: a limit on the simultaneous connections one
+peer address holds, a ceiling on simultaneous connections in total, a chunk cap on a file transfer so a served
+file cannot hold a worker for its whole length, and a rate ceiling on a large transfer. The concurrency limits
+SHALL be keyed on the peer address and SHALL NOT trust a forwarded-for header, because a bound a header can
+choose is not a bound. The rate ceiling SHALL stay above the origin's measured single-stream throughput, so it
+never becomes the bottleneck on the deployed path.
+
+#### Scenario: A peer's ninth stream is refused
+
+- **GIVEN** eight simultaneous large-file transfers held open by one peer address
+- **WHEN** that peer requests a ninth
+- **THEN** the ninth request SHALL be refused with 503
+- **AND** the eight held transfers SHALL continue to be served
+
+#### Scenario: A second peer is served while the first holds its bound
+
+- **GIVEN** one peer holding its eight simultaneous transfers
+- **WHEN** a second peer requests the same file
+- **THEN** it SHALL be served, because the per-peer bound is not a global one and the global ceiling is not reached
+
+#### Scenario: The bound is not an outage
+
+- **GIVEN** the held transfers have ended
+- **WHEN** the same request is repeated
+- **THEN** it SHALL be served as before
+
+#### Scenario: The rate ceiling stays above the measured origin throughput
+
+- **GIVEN** the image's configuration and the origin's measured 5.95 MB/s single-stream throughput
+- **WHEN** the rate ceiling is read
+- **THEN** it SHALL exceed that figure, and the image's own smoke SHALL fail when a value at or below it is configured
+
