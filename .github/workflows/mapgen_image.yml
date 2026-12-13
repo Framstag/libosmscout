@@ -572,6 +572,11 @@ jobs:
           {"schema":1,"versions":[{"typeConfigVersion":27,"changedAt":"2026-09-07T10:00:00Z"}]}
           EOF
           printf 'basemap-types' > /tmp/mapgen-seed/public/basemap/v27/types.dat
+          # A file large enough that a rate-limited stream stays open for the whole
+          # of the concurrency check below (20 MB at 200 kB/s is 100 s), so the bound
+          # is measured against held connections rather than against requests that
+          # finished before the ninth arrives.
+          head -c 20000000 /dev/urandom > /tmp/mapgen-seed/public/basemap/v27/throughput.dat
           cat > /tmp/mapgen-seed/public/basemap/v27/db.json <<'EOF'
           {"schema":1,"typeConfigVersion":27,"generatedAt":"2026-09-07T10:00:00Z","output":{"files":{"types.dat":{"size":13,"crc32":1}}}}
           EOF
@@ -579,6 +584,15 @@ jobs:
           docker compose -f scripts/mapgen/docker-compose.yml run --rm --user root \
             -v /tmp/mapgen-seed:/seed:ro --entrypoint sh mapgen -c \
             'mkdir -p /repository /work && cp -r /seed/public /repository/ && mkdir -p /repository/private/admin && cp /seed/private/admin/basemap_check.json /repository/private/admin/ && chown -R 1000:1000 /repository /work'
+
+      - name: Check the server configuration before it is started
+        run: |
+          # A wrong directive fails at container start, which is the only syntax check
+          # this pipeline otherwise has — and "start" means the compose smoke, minutes
+          # later, after two images were built. `nginx -t` fails here instead, in
+          # seconds, and it is the same image the smoke will start.
+          docker compose -f scripts/mapgen/docker-compose.yml run --rm --no-deps \
+            --entrypoint nginx serve -t
 
       - name: Start web server and verify HTTP behavior
         run: |
@@ -600,6 +614,37 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/basemap/)" = "404"
           test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/basemap/v27/)" = "404"
           echo "the manifest and the basemap slot are served, listings stay off"
+          # The cache headers are the contract the app's downloader reads: a wrong value
+          # here survives a green smoke (issue #1322), so they are asserted, not assumed.
+          curl -sI http://localhost:8080/basemap/v27/types.dat | grep -qi 'cache-control: public, max-age=86400, immutable'
+          curl -sI http://localhost:8080/basemap/index.json | grep -qi 'cache-control: public, max-age=300'
+          curl -sI http://localhost:8080/europe/germany/berlin/v9/map.lib | grep -qi 'cache-control: public, max-age=86400, immutable'
+          echo "the immutable slot and the short-lived manifests carry their own cache headers"
+
+      - name: Verify the concurrency bound holds and is shared
+        run: |
+          # The bound (issue #1322): nine simultaneous streams from one peer. The first
+          # eight are served, the ninth is refused with 503 — the connections are held
+          # open by --limit-rate, because a bound measured against finished requests
+          # measures nothing. The per-peer zone (8) is what bites here; the global zone
+          # (32) needs four such peers, which one CI host cannot present, and a second
+          # *client* behind the proxy needs the deployment's own address range.
+          rm -f /tmp/hdr-*
+          for i in $(seq 1 9); do
+            curl -s -D "/tmp/hdr-$i" -o /dev/null --limit-rate 200k --max-time 10 \
+              http://localhost:8080/basemap/v27/throughput.dat &
+          done
+          sleep 6
+          wait || true
+          served=$(grep -l '^HTTP/1.1 200' /tmp/hdr-* | wc -l)
+          refused=$(grep -l '^HTTP/1.1 503' /tmp/hdr-* | wc -l)
+          echo "served=${served} refused=${refused}"
+          test "${served}" -eq 8
+          test "${refused}" -eq 1
+          # The refusal is a bound, not an outage: with the streams closed, the same
+          # request is served again.
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8080/basemap/v27/types.dat)" = "200"
+          echo "eight streams served, the ninth refused, and the path is open again afterwards"
 
       - name: Config check and refresh-gated pass via mapgen container
         run: |
