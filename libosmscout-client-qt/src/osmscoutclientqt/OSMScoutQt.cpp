@@ -225,8 +225,6 @@ void OSMScoutQt::RegisterQmlTypes(const char *uri,
   qRegisterMetaType<size_t>("size_t");
   qRegisterMetaType<AdminRegionInfoRef>("AdminRegionInfoRef");
   qRegisterMetaType<QList<AdminRegionInfoRef>>("QList<AdminRegionInfoRef>");
-  // moc records the parameter spelling from the signal declaration (RoutingModel.h uses
-  // "QList<LocationEntryRef>"); Qt's queued connections look the name up exactly.
   qRegisterMetaType<QList<osmscout::LocationEntryRef>>("QList<LocationEntryRef>");
   qRegisterMetaType<QList<osmscout::GeoCoord>>("QList<osmscout::GeoCoord>");
   qRegisterMetaType<std::unordered_map<std::string,bool>>("std::unordered_map<std::string,bool>");
