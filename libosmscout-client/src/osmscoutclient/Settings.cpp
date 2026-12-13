@@ -20,7 +20,7 @@
 #include <osmscoutclient/Settings.h>
 
 #include <osmscout/io/File.h>
-#include <osmscoutclient/json/json.hpp>
+#include <nlohmann/json.hpp>
 
 namespace osmscout {
 

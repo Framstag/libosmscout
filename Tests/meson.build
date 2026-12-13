@@ -23,7 +23,7 @@ endif
 FavoriteLocationServiceTest = executable('FavoriteLocationServiceTest',
              'src/FavoriteLocationServiceTest.cpp',
              include_directories: [testIncDir, osmscoutclientIncDir],
-             dependencies: [mathDep, catch2MainDep],
+             dependencies: [jsonDep, mathDep, catch2MainDep],
              link_with: [osmscoutclient],
              install: true,
              install_dir: testInstallDir)
@@ -33,7 +33,7 @@ test('Check FavoriteLocationService', FavoriteLocationServiceTest)
 FavoriteStoreTest = executable('FavoriteStoreTest',
              'src/FavoriteStoreTest.cpp',
              include_directories: [testIncDir, osmscoutclientIncDir],
-             dependencies: [mathDep, catch2MainDep],
+             dependencies: [jsonDep, mathDep, catch2MainDep],
              link_with: [osmscoutclient],
              install: true,
              install_dir: testInstallDir)
@@ -43,7 +43,7 @@ test('Check FavoriteStore', FavoriteStoreTest)
 DatabaseOpenTest = executable('DatabaseOpenTest',
              'src/DatabaseOpenTest.cpp',
              include_directories: [testIncDir, osmscoutclientIncDir],
-             dependencies: [mathDep, catch2MainDep],
+             dependencies: [jsonDep, mathDep, catch2MainDep],
              link_with: [osmscoutclient],
              install: true,
              install_dir: testInstallDir)
@@ -53,7 +53,7 @@ test('Check database path registration', DatabaseOpenTest)
 StyleLoadResilienceTest = executable('StyleLoadResilienceTest',
              'src/StyleLoadResilienceTest.cpp',
              include_directories: [testIncDir, osmscoutIncDir, osmscoutmapIncDir, osmscoutclientIncDir],
-             dependencies: [mathDep, catch2MainDep],
+             dependencies: [jsonDep, mathDep, catch2MainDep],
              link_with: [osmscoutclient, osmscoutmap, osmscout],
              install: true,
              install_dir: testInstallDir)
@@ -64,7 +64,7 @@ test('Check style load resilience', StyleLoadResilienceTest,
 StyleReportCondensationTest = executable('StyleReportCondensationTest',
              'src/StyleReportCondensationTest.cpp',
              include_directories: [testIncDir, osmscoutIncDir, osmscoutmapIncDir, osmscoutclientIncDir],
-             dependencies: [mathDep, catch2MainDep],
+             dependencies: [jsonDep, mathDep, catch2MainDep],
              link_with: [osmscoutclient, osmscoutmap, osmscout],
              install: true,
              install_dir: testInstallDir)
@@ -250,7 +250,7 @@ if buildClientQt
                                  'src/ClientQtThreading.cpp',
                                  threadingMocs,
                                  include_directories: [testIncDir, osmscoutmapqtIncDir, osmscoutclientIncDir, osmscoutmapIncDir, osmscoutIncDir, osmscoutclientqtIncDir],
-                                 dependencies: [mathDep, threadDep, openmpDep, qtClientDep],
+                                 dependencies: [jsonDep, mathDep, threadDep, openmpDep, qtClientDep],
                                  link_with: [osmscoutmapqt, osmscoutmap, osmscout, osmscoutclient, osmscoutclientqt],
                                  install: true,
                                  install_dir: testInstallDir)
@@ -332,7 +332,7 @@ test('Check label formatting', FeatureLabelTest)
 FileFormatVersionTest = executable('FileFormatVersionTest',
                                'src/FileFormatVersionTest.cpp',
                                include_directories: [testIncDir, osmscoutIncDir, osmscoutclientIncDir],
-                               dependencies: [mathDep, openmpDep, catch2MainDep],
+                               dependencies: [jsonDep, mathDep, openmpDep, catch2MainDep],
                                link_with: [osmscout, osmscoutclient],
                                install: true,
                                install_dir: testInstallDir)
@@ -344,7 +344,7 @@ test('Check FileFormatVersion APIs',
 MapDownloadServiceTest = executable('MapDownloadServiceTest',
                                'src/MapDownloadServiceTest.cpp',
                                include_directories: [testIncDir, osmscoutIncDir, osmscoutclientIncDir],
-                               dependencies: [mathDep, openmpDep, catch2MainDep],
+                               dependencies: [jsonDep, mathDep, openmpDep, catch2MainDep],
                                link_with: [osmscout, osmscoutclient],
                                install: true,
                                install_dir: testInstallDir)
@@ -356,7 +356,7 @@ test('Check MapDownloadService APIs',
 MapManagerTest = executable('MapManagerTest',
                                'src/MapManagerTest.cpp',
                                include_directories: [testIncDir, osmscoutIncDir, osmscoutclientIncDir],
-                               dependencies: [mathDep, openmpDep, catch2MainDep],
+                               dependencies: [jsonDep, mathDep, openmpDep, catch2MainDep],
                                link_with: [osmscout, osmscoutclient],
                                install: true,
                                install_dir: testInstallDir)
@@ -496,7 +496,7 @@ if buildImport
                    '../libosmscout-client-java/src/search_scope_extent.cpp'
                  ],
                  include_directories: [testIncDir, osmscouttestIncDir, osmscoutimportIncDir, osmscoutIncDir, osmscoutmapIncDir, osmscoutclientIncDir, include_directories('../libosmscout-client-java/src')],
-                 dependencies: [mathDep, openmpDep, catch2Dep],
+                 dependencies: [jsonDep, mathDep, openmpDep, catch2Dep],
                  link_with: [osmscoutclient, osmscoutmap, osmscouttest, osmscoutimport, osmscout],
                  install: true,
                  install_dir: testInstallDir)
@@ -791,7 +791,7 @@ if buildClientQt
                                 'src/QtFileDownloaderTest.cpp',
                                 testMocs,
                                 include_directories: [testIncDir, osmscoutmapqtIncDir, osmscoutmapIncDir, osmscoutIncDir, osmscoutclientIncDir, osmscoutclientqtIncDir],
-                                dependencies: [mathDep, threadDep, openmpDep, qtClientDep],
+                                dependencies: [jsonDep, mathDep, threadDep, openmpDep, qtClientDep],
                                 link_with: [osmscoutmapqt, osmscoutmap, osmscout, osmscoutclient, osmscoutclientqt],
                                 install: true,
                                 install_dir: testInstallDir)
@@ -935,7 +935,7 @@ routeStepModelEnv.set('SOURCE_ROOT', meson.project_source_root())
 RouteStepModelTest = executable('RouteStepModelTest',
              'src/RouteStepModelTest.cpp',
              include_directories: [testIncDir, osmscoutIncDir, osmscoutclientIncDir],
-             dependencies: [mathDep, catch2MainDep],
+             dependencies: [jsonDep, mathDep, catch2MainDep],
              link_with: [osmscoutclient, osmscout],
              install: true,
              install_dir: testInstallDir)
@@ -947,7 +947,7 @@ if buildClientQt
                'src/RouteStepCollisionTest.cpp',
                include_directories: [testIncDir, osmscoutIncDir, osmscoutclientIncDir,
                                      osmscoutclientqtIncDir, osmscoutmapqtIncDir],
-               dependencies: [mathDep, catch2MainDep, qtClientDep],
+               dependencies: [jsonDep, mathDep, catch2MainDep, qtClientDep],
                link_with: [osmscoutclient, osmscout, osmscoutclientqt],
                install: true,
                install_dir: testInstallDir)
@@ -1439,7 +1439,7 @@ if buildMapCairo
                 'src/LaneEvaluationCommon.cpp',
                 'src/LaneEvaluationCompare.cpp'],
                include_directories: [testIncDir, osmscoutmapcairoIncDir, osmscoutmapIncDir, osmscoutIncDir],
-               dependencies: [mathDep, openmpDep, pangocairoDep],
+               dependencies: [mathDep, openmpDep, pangocairoDep, jsonDep],
                link_with: [osmscout, osmscoutmap, osmscoutmapcairo],
                cpp_args: ['-DHAVE_MAP_CAIRO=1'],
                install: true,
@@ -1450,7 +1450,7 @@ else
                 'src/LaneEvaluationCommon.cpp',
                 'src/LaneEvaluationCompare.cpp'],
                include_directories: [testIncDir, osmscoutIncDir],
-               dependencies: [mathDep, openmpDep],
+               dependencies: [mathDep, openmpDep, jsonDep],
                link_with: [osmscout],
                install: true,
                install_dir: testInstallDir)

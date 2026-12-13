@@ -64,8 +64,8 @@ namespace osmscout {
    * the file has to go into the font configuration of the process instead, which every font map of
    * the process shares - the addition is then not confined to this painter.
    */
-  static bool AddFontFileToFontMap(PangoFontMap* fontMap,
-                                   const std::string& fontFile,
+  static bool AddFontFileToFontMap([[maybe_unused]] PangoFontMap* fontMap,
+                                   [[maybe_unused]] const std::string& fontFile,
                                    std::string& error)
   {
 #if PANGO_VERSION_CHECK(1, 56, 0)
@@ -102,9 +102,6 @@ namespace osmscout {
 
     return false;
 #else
-    (void)fontMap;
-    (void)fontFile;
-
     error="this build cannot make a font file resolvable to the text stack";
 
     return false;

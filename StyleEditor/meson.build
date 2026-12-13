@@ -30,6 +30,6 @@ OSMScout2 = executable('StyleEditor',
                      styleeditorMocs,
                      cpp_args: ['-fPIC'],
                      include_directories: [styleeditorIncDir, osmscoutclientqtIncDir, osmscoutclientIncDir, osmscoutmapqtIncDir, osmscoutmapIncDir, osmscoutIncDir],
-                     dependencies: [mathDep, openmpDep, qtClientDep],
+                     dependencies: [jsonDep, mathDep, openmpDep, qtClientDep],
                      link_with: [osmscoutclientqt, osmscoutclient, osmscoutmapqt, osmscoutmap, osmscout],
                      install: true)

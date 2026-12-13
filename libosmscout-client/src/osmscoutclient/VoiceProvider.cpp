@@ -18,7 +18,7 @@
 */
 
 #include <osmscoutclient/VoiceProvider.h>
-#include <osmscoutclient/json/json.hpp>
+#include <nlohmann/json.hpp>
 
 namespace osmscout {
 

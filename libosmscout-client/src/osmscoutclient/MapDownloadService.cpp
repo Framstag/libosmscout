@@ -19,7 +19,7 @@
 
 #include <osmscoutclient/MapDownloadService.h>
 
-#include <osmscoutclient/json/json.hpp>
+#include <nlohmann/json.hpp>
 
 #include <osmscout/TypeConfig.h>
 #include <osmscout/log/Logger.h>

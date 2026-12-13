@@ -3,7 +3,7 @@
 #include <osmscoutclient/MapDownloadService.h>
 
 #include <optional>
-#include <osmscoutclient/json/json.hpp>
+#include <nlohmann/json.hpp>
 
 #include <atomic>
 #include <algorithm>

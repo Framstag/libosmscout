@@ -22,7 +22,7 @@
 #include <osmscoutclientqt/OSMScoutQt.h>
 #include <osmscoutclientqt/TiledRenderingHelper.h>
 
-#include <osmscoutclient/json/json.hpp>
+#include <nlohmann/json.hpp>
 
 #include <QJsonDocument>
 

@@ -11,7 +11,7 @@
 #include <osmscout/routing/RouteDescriptionPostprocessor.h>
 #include <osmscout/util/LaneTurn.h>
 
-#include <json/json.hpp>
+#include <nlohmann/json.hpp>
 
 namespace osmscout {
 

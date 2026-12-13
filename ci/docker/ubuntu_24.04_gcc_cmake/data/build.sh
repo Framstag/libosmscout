@@ -19,7 +19,7 @@ export LANG=en_US.utf8
 cd libosmscout
 mkdir build
 cd build
-cmake -DCMAKE_BUILD_TYPE=DEBUG -DOSMSCOUT_BUILD_BINDING_JAVA=OFF ..
+cmake -DCMAKE_BUILD_TYPE=DEBUG ..
 make -j $(nproc) install
 ctest --output-on-failure
 
