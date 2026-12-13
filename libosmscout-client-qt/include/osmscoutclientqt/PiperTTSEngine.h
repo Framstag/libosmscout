@@ -101,6 +101,20 @@ private:
   QString phonemizeName(const QString &name, const QString &language, int phonemeType);
 
   /**
+   * Check that the voice is able to pronounce the given espeak-ng mnemonic phonemes.
+   *
+   * Embedded phonemes are interpreted by espeak-ng with the phoneme table of the
+   * language of the voice. Phonemes unknown there (e.g. "y" or "C" in english
+   * voice) cut the pronunciation short or make it unrecognizable. To detect it,
+   * the embedded phonemes are converted back to IPA in the language of the voice
+   * and compared with the IPA phonemes of the name.
+   *
+   * Returns true when the phonemes can be rendered, or when it cannot be
+   * verified (unknown espeak-ng language of the voice).
+   */
+  bool voiceCanPronounce(const QString &mnemonics, const QString &ipaPhonemes);
+
+  /**
    * Select the espeak-ng voice for the given language. Returns false when
    * espeak-ng has no voice for it.
    */
@@ -120,6 +134,8 @@ private:
 
   static QSet<QChar> LoadPhonemes(const QString & jsonPath);
 
+  static QString LoadEspeakVoice(const QString & jsonPath);
+
 private:
   QDir    cacheDir;       //!< cache directory holding synthesized WAV files
   QString espeakDataPath; //!< path to the espeak-ng data directory required by Piper
@@ -129,6 +145,7 @@ private:
   piper_synthesizer *synthesizer{nullptr}; //!< active Piper synthesizer, nullptr when no voice is loaded
 
   QSet<QChar> voicePhonemes; //!< phonemes supported by the loaded voice
+  QString voiceEspeakLanguage; //!< espeak-ng language (voice) of the loaded Piper voice, empty when unknown
 
   QHash<QString, QString> cache; //!< message (after name phonemization) -> WAV file path
 

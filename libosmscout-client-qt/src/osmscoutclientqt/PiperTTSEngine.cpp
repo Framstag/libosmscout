@@ -35,6 +35,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <vector>
 
 #include <piper.h>
@@ -155,6 +156,18 @@ QString PrimaryLanguageSubtag(const QString &language)
 }
 
 /**
+ * Number of phonemes in IPA string, without stress, length and other modifiers.
+ */
+qsizetype CountIpaPhonemes(const QString &ipa)
+{
+  return std::count_if(ipa.begin(), ipa.end(), [](QChar c) {
+    return !c.isSpace() && !c.isMark() &&
+           c != QChar(0x02c8) && c != QChar(0x02cc) && // primary and secondary stress
+           c != QChar(0x02d0) && c != QChar(0x02d1);   // length marks
+  });
+}
+
+/**
  * espeak-ng char mode for UTF-8 input (espeakCHARS_UTF8).
  */
 constexpr int EspeakCharsUtf8 = 1;
@@ -246,6 +259,7 @@ void PiperTTSEngine::initVoice(const Voice &voice)
   // synthesized messages of a previous voice are no longer valid
   cache.clear();
   voiceId.clear();
+  voiceEspeakLanguage.clear();
   closeSynthesizer();
 
   if (!voice.isValid() || !voice.isPiper()) {
@@ -295,6 +309,7 @@ void PiperTTSEngine::initVoice(const Voice &voice)
 
   // load phonemes of the voice (phoneme_id_map in config json), so that we can check if a name's phonemes are supported
   voicePhonemes = LoadPhonemes(configPath);
+  voiceEspeakLanguage = LoadEspeakVoice(configPath);
 
   log.Debug() << "PiperTTSEngine: loaded Piper voice model " << modelPath.toStdString();
   state = TTSEngineState::Idle;
@@ -328,6 +343,17 @@ QSet<QChar> PiperTTSEngine::LoadPhonemes(const QString & jsonPath)
     phonemes.insert(key[0]);
   }
   return phonemes;
+}
+
+QString PiperTTSEngine::LoadEspeakVoice(const QString & jsonPath)
+{
+  QFile file(jsonPath);
+  if (!file.open(QIODevice::ReadOnly)) {
+    log.Error() << "failed to open voice config " << jsonPath.toStdString();
+    return {};
+  }
+  QJsonObject obj = QJsonDocument::fromJson(file.readAll()).object();
+  return obj["espeak"].toObject()["voice"].toString();
 }
 
 Voice PiperTTSEngine::getVoice()
@@ -410,6 +436,51 @@ QString PiperTTSEngine::phonemizeName(const QString &name, const QString &langua
   return phonemes;
 }
 
+bool PiperTTSEngine::voiceCanPronounce(const QString &mnemonics, const QString &ipaPhonemes)
+{
+  if (voiceEspeakLanguage.isEmpty() || !ensureEspeakVoice(voiceEspeakLanguage)) {
+    return true;
+  }
+
+  // the same construct that is embedded into the synthesized text
+  const QString embedded = QString(QLatin1Char('[')) + EspeakPhonemeMarkerStart + mnemonics + QLatin1String("]]");
+
+  const EspeakApi &api = GetEspeakApi();
+  QByteArray utf8 = embedded.toUtf8();
+  const void *textPtr = utf8.constData();
+  QString rendered;
+  while (textPtr != nullptr) {
+    // the same text and phoneme mode as libpiper uses
+    const char *clause = api.textToPhonemes(&textPtr, 0, EspeakPhonemeIpa);
+    if (clause == nullptr) {
+      break;
+    }
+    rendered += QString::fromUtf8(clause);
+    if (textPtr == nullptr || *static_cast<const char *>(textPtr) == '\0') {
+      break;
+    }
+  }
+
+  // all rendered phonemes have to be supported by the model of the voice
+  if (!std::all_of(rendered.begin(), rendered.end(), [&](QChar c){ return voicePhonemes.contains(c); })) {
+    log.Debug() << "PiperTTSEngine: phonemes \"" << rendered.toStdString()
+                << "\" are not supported by the voice model";
+    return false;
+  }
+
+  // Phonemes may be substituted by the closest phonemes of the voice language
+  // (the count stays the same), but unknown phonemes are dropped or spelled out.
+  const qsizetype expected = CountIpaPhonemes(ipaPhonemes);
+  const qsizetype actual = CountIpaPhonemes(rendered);
+  const bool ok = std::abs(expected - actual) <= 1;
+  if (!ok) {
+    log.Debug() << "PiperTTSEngine: voice language " << voiceEspeakLanguage.toStdString()
+                << " renders phonemes \"" << ipaPhonemes.toStdString() << "\" as \""
+                << rendered.toStdString() << "\"";
+  }
+  return ok;
+}
+
 QString PiperTTSEngine::applyNamePronunciations(const QString &message,
                                                 const QString &languageOfNames,
                                                 const QStringList &names)
@@ -482,22 +553,15 @@ QString PiperTTSEngine::applyNamePronunciations(const QString &message,
       continue;
     }
 
-    if (!ensureEspeakVoice(voice.getLangCode())) {
-      log.Debug() << "PiperTTSEngine: espeak-ng has no voice for "
-                  << NormalizeLanguage(voice.getLangCode()).toStdString()
-                  << ", names are not phonemized";
-      continue;
-    }
-
-    // convert to IPA phonemes using voice language that can be used for checking if the voice supports them
-    const QString ipaPhonemes = phonemizeName("[[" + phonemes + "]]", voice.getLang(), EspeakPhonemeIpa);
+    // IPA phonemes of the name, used for checking if the voice is able to pronounce the embedded phonemes
+    const QString ipaPhonemes = phonemizeName(name, languageOfNames, EspeakPhonemeIpa);
     if (ipaPhonemes.isEmpty()) {
       // leave the name as plain text; the voice language is used for it
       continue;
     }
-    // check that all phonemes are supported by the voice; if not, leave the name as plain text
-    if (!std::all_of(ipaPhonemes.begin(), ipaPhonemes.end(), [&](QChar c){ return voicePhonemes.contains(c); })) {
-      log.Warn() << "Some phonemes of name \"" << name.toStdString() << "\" are not supported by the voice, leaving it as plain text";
+
+    if (!voiceCanPronounce(phonemes, ipaPhonemes)) {
+      log.Warn() << "Name \"" << name.toStdString() << "\" cannot be pronounced by the voice, leaving it as plain text";
       continue;
     }
 
