@@ -154,16 +154,10 @@ void NavigationModule::ProcessMessages(const std::list<osmscout::NavigationMessa
                           req->initialBearing,
                           req->to);
 
-      QList<GeoCoord> remainingWaypoints;
-      remainingWaypoints.reserve(static_cast<int>(req->remainingWaypoints.size()));
-      for (const auto& waypoint : req->remainingWaypoints) {
-        remainingWaypoints.append(waypoint);
-      }
-
       emit rerouteRequestWithWaypoints(req->from,
                                        req->initialBearing,
                                        req->to,
-                                       remainingWaypoints);
+                                       QList(req->remainingWaypoints.begin(), req->remainingWaypoints.end()));
     }
     else if (auto waypointReachedMessage = dynamic_cast<osmscout::WaypointReachedMessage *>(message.get());
              waypointReachedMessage != nullptr) {
