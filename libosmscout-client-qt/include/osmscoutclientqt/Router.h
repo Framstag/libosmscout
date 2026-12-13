@@ -155,7 +155,12 @@ private:
    *
    * @param routingService
    * @param location
-   * @return possible routable node. When no routable node node is found, nullopt is returned.
+   * @param endpoint The end of the route the location is resolved for: Start or Target for a
+   *                 route end, Unspecified for a waypoint. It is passed to the
+   *                 closest-routable-node fallback, where a position on a direction-restricted
+   *                 way may be routable as one end but not the other. It has no effect when
+   *                 the location resolves through its database references.
+   * @return possible routable node. When no routable node is found, nullopt is returned.
    */
   std::optional<RoutePosition> LocationToRoutePosition(osmscout::MultiDBRoutingServiceRef &routingService,
                                                        const LocationEntryRef &location,
