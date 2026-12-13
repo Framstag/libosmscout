@@ -221,6 +221,23 @@ if(${OSMSCOUT_BUILD_CLIENT_QT})
 
 	#---- QtWidgetsDemoApp
 	osmscout_demo_project(NAME QtWidgetsDemoApp SOURCES src/QtWidgetsDemoApp.cpp TARGET Qt::Widgets OSMScout::ClientQt)
+
+	#---- Piper
+	if(TARGET Piper::Piper)
+		osmscout_demo_project(NAME Piper SOURCES src/Piper.cpp TARGET OSMScout::OSMScout OSMScout::Map OSMScout::MapQt OSMScout::ClientQt Qt::Core)
+		if(MSVC)
+			visual_studio_qt_helper("Piper")
+		endif()
+		if(OSMSCOUT_INSTALL_QT_DLL AND TARGET Qt::windeployqt)
+			add_custom_command(TARGET Piper
+				POST_BUILD
+				COMMAND set PATH=%PATH%$<SEMICOLON>${qt_install_prefix}/bin
+				COMMAND Qt::windeployqt --dir "${CMAKE_BINARY_DIR}/windeployqt" "$<TARGET_FILE_DIR:Piper>/$<TARGET_FILE_NAME:Piper>"
+				)
+		endif()
+	else()
+		message("Skip Piper demo, Piper is missing.")
+	endif()
 else()
 	message("Skip ElevationProfileChart, NavigationSimulation and RoutingParameters QtWidgetsDemoApp demo, libosmscout-client-qt is missing.")
 endif()

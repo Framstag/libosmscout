@@ -296,12 +296,12 @@ void InstalledVoicesModel::playTTSSample([[maybe_unused]] const QModelIndex &ind
 #endif
 
   const auto &sample = samples[sampleIndex];
-  auto text = ttsMessageGenerator->GenerateMessage(Meters(0), sample.first, sample.second);
-  if (!text.has_value()){
+  auto msg = ttsMessageGenerator->GenerateMessage(Meters(0), sample.first, sample.second);
+  if (!msg.has_value()){
     return;
   }
 
-  emit playTTSMessageRequested(QString::fromStdString(*text));
+  emit playTTSMessageRequested(QString::fromStdString(msg->message));
 #else
   qWarning() << "Piper TTS support not built, cannot play synthesized sample";
 #endif
