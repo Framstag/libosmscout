@@ -19,6 +19,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <iterator>
 #include <list>
 #include <memory>
 #include <vector>
@@ -34,6 +35,7 @@
 #include <osmscout/navigation/DataAgent.h>
 #include <osmscout/navigation/PositionAgent.h>
 #include <osmscout/navigation/RouteInstructionAgent.h>
+#include <osmscout/navigation/RouteStateAgent.h>
 #include <osmscout/routing/RouteDescription.h>
 #include <osmscout/util/Bearing.h>
 #include <osmscout/util/Distance.h>
@@ -511,4 +513,305 @@ TEST_CASE("Route instruction agent still uses a builder without the progress arg
 
   REQUIRE(CountNextInstructions(messages) == 2);
   REQUIRE(NextInstructionDistance(messages) == Catch::Approx(COORD_ONLY_DISTANCE));
+}
+
+namespace {
+
+using osmscout::RouteDescriptionRef;
+
+/**
+ * A seven node route with a stop at node 2 (200 m) and node 4 (400 m). The markers have the
+ * shape SectionsPostprocessor produces: section 1 starts at the route start, section 2 at the
+ * first stop, section 3 at the second, and the target carries no marker.
+ */
+RouteDescriptionRef MakeWaypointRoute()
+{
+  auto route = std::make_shared<osmscout::RouteDescription>();
+
+  for (size_t i = 0; i < 7; i++) {
+    route->AddNode(DATABASE_ID, i, {}, osmscout::ObjectFileRef(), i + 1);
+  }
+
+  size_t index = 0;
+  for (auto& node : route->Nodes()) {
+    node.SetLocation(GeoCoord(ROUTE_LAT, NODE_0_LON + 0.005 * static_cast<double>(index)));
+    node.SetDistance(osmscout::Meters(100.0 * static_cast<double>(index)));
+    index++;
+  }
+
+  auto addVia = [&route](size_t nodeIndex, int sectionNumber) {
+    auto node = route->Nodes().begin();
+    std::advance(node, nodeIndex);
+    node->AddDescription(
+      std::make_shared<osmscout::RouteDescription::ViaDescription>(sectionNumber, 0));
+  };
+
+  addVia(0, 1);
+  addVia(2, 2);
+  addVia(4, 3);
+
+  return route;
+}
+
+GeoCoord NodeCoord(const RouteDescriptionRef& route, size_t index)
+{
+  auto node = route->Nodes().begin();
+  std::advance(node, index);
+  return node->GetLocation();
+}
+
+osmscout::RouteDescription::NodeIterator NodeAt(const RouteDescriptionRef& route, size_t index)
+{
+  auto node = route->Nodes().begin();
+  std::advance(node, index);
+  return node;
+}
+
+size_t CountWaypoints(const std::list<NavigationMessageRef>& messages)
+{
+  size_t count = 0;
+
+  for (const auto& message : messages) {
+    if (dynamic_cast<osmscout::WaypointReachedMessage*>(message.get()) != nullptr) {
+      count++;
+    }
+  }
+
+  return count;
+}
+
+std::shared_ptr<osmscout::WaypointReachedMessage> WaypointAt(
+  const std::list<NavigationMessageRef>& messages,
+  size_t ordinal)
+{
+  size_t seen = 0;
+
+  for (const auto& message : messages) {
+    if (dynamic_cast<osmscout::WaypointReachedMessage*>(message.get()) != nullptr) {
+      if (seen == ordinal) {
+        return std::static_pointer_cast<osmscout::WaypointReachedMessage>(message);
+      }
+      seen++;
+    }
+  }
+
+  return nullptr;
+}
+
+std::shared_ptr<osmscout::TargetReachedMessage> FindTarget(
+  const std::list<NavigationMessageRef>& messages)
+{
+  for (const auto& message : messages) {
+    if (dynamic_cast<osmscout::TargetReachedMessage*>(message.get()) != nullptr) {
+      return std::static_pointer_cast<osmscout::TargetReachedMessage>(message);
+    }
+  }
+
+  return nullptr;
+}
+
+std::shared_ptr<osmscout::RerouteRequestMessage> FindReroute(
+  const std::list<NavigationMessageRef>& messages)
+{
+  for (const auto& message : messages) {
+    if (dynamic_cast<osmscout::RerouteRequestMessage*>(message.get()) != nullptr) {
+      return std::static_pointer_cast<osmscout::RerouteRequestMessage>(message);
+    }
+  }
+
+  return nullptr;
+}
+
+} // namespace
+
+TEST_CASE("Route state agent reports waypoints in route order")
+{
+  auto                              route = MakeWaypointRoute();
+  osmscout::RouteStateAgent         agent;
+  const Timestamp                   t0 = At(30000);
+
+  agent.Process(std::make_shared<osmscout::RouteUpdateMessage>(t0, route, osmscout::vehicleCar));
+
+  // 150 m: before the first stop at 200 m.
+  auto messages = agent.Process(MakePositionMessage(t0 + std::chrono::seconds(1),
+                                                    route,
+                                                    osmscout::PositionAgent::PositionState::OnRoute,
+                                                    NodeCoord(route, 1),
+                                                    NodeAt(route, 1),
+                                                    0.5));
+  REQUIRE(CountWaypoints(messages) == 0);
+
+  // Stopped just before the first stop: 195 m, within the arrival tolerance.
+  messages = agent.Process(MakePositionMessage(t0 + std::chrono::seconds(2),
+                                               route,
+                                               osmscout::PositionAgent::PositionState::OnRoute,
+                                               NodeCoord(route, 1),
+                                               NodeAt(route, 1),
+                                               0.95));
+  REQUIRE(CountWaypoints(messages) == 1);
+  REQUIRE(WaypointAt(messages, 0)->index == 0);
+  REQUIRE(WaypointAt(messages, 0)->coord == NodeCoord(route, 2));
+
+  // A later position on the route does not report the same stop again.
+  messages = agent.Process(MakePositionMessage(t0 + std::chrono::seconds(3),
+                                               route,
+                                               osmscout::PositionAgent::PositionState::OnRoute,
+                                               NodeCoord(route, 3),
+                                               NodeAt(route, 3),
+                                               0.5));
+  REQUIRE(CountWaypoints(messages) == 0);
+
+  // 370 m: before the second stop at 400 m.
+  messages = agent.Process(MakePositionMessage(t0 + std::chrono::seconds(4),
+                                               route,
+                                               osmscout::PositionAgent::PositionState::OnRoute,
+                                               NodeCoord(route, 3),
+                                               NodeAt(route, 3),
+                                               0.7));
+  REQUIRE(CountWaypoints(messages) == 0);
+
+  // 405 m: the second stop.
+  messages = agent.Process(MakePositionMessage(t0 + std::chrono::seconds(5),
+                                               route,
+                                               osmscout::PositionAgent::PositionState::OnRoute,
+                                               NodeCoord(route, 4),
+                                               NodeAt(route, 4),
+                                               0.05));
+  REQUIRE(CountWaypoints(messages) == 1);
+  REQUIRE(WaypointAt(messages, 0)->index == 1);
+
+  // The target.
+  messages = agent.Process(MakePositionMessage(t0 + std::chrono::seconds(6),
+                                               route,
+                                               osmscout::PositionAgent::PositionState::OnRoute,
+                                               NodeCoord(route, 6),
+                                               NodeAt(route, 5),
+                                               1.0));
+  REQUIRE(CountWaypoints(messages) == 0);
+  REQUIRE(FindTarget(messages) != nullptr);
+}
+
+TEST_CASE("Route state agent does not report the target while stops remain")
+{
+  auto                      route = MakeWaypointRoute();
+  osmscout::RouteStateAgent agent;
+  const Timestamp           t0 = At(31000);
+
+  agent.Process(std::make_shared<osmscout::RouteUpdateMessage>(t0, route, osmscout::vehicleCar));
+
+  // At the target coordinate but with no progress: not arrival while stops remain.
+  auto messages = agent.Process(MakePositionMessage(t0 + std::chrono::seconds(1),
+                                                    route,
+                                                    osmscout::PositionAgent::PositionState::OnRoute,
+                                                    NodeCoord(route, 6),
+                                                    NodeAt(route, 0),
+                                                    0.0));
+  REQUIRE(FindTarget(messages) == nullptr);
+
+  // At the end, both stops and the target are reported.
+  messages = agent.Process(MakePositionMessage(t0 + std::chrono::seconds(2),
+                                               route,
+                                               osmscout::PositionAgent::PositionState::OnRoute,
+                                               NodeCoord(route, 6),
+                                               NodeAt(route, 5),
+                                               1.0));
+  REQUIRE(CountWaypoints(messages) == 2);
+  REQUIRE(WaypointAt(messages, 0)->index == 0);
+  REQUIRE(WaypointAt(messages, 1)->index == 1);
+  REQUIRE(FindTarget(messages) != nullptr);
+}
+
+TEST_CASE("Route state agent does not report stops while off route")
+{
+  auto                      route = MakeWaypointRoute();
+  osmscout::RouteStateAgent agent;
+  const Timestamp           t0 = At(32000);
+
+  agent.Process(std::make_shared<osmscout::RouteUpdateMessage>(t0, route, osmscout::vehicleCar));
+
+  auto messages = agent.Process(MakePositionMessage(t0 + std::chrono::seconds(1),
+                                                    route,
+                                                    osmscout::PositionAgent::PositionState::OffRoute,
+                                                    NodeCoord(route, 2),
+                                                    NodeAt(route, 2),
+                                                    0.0));
+  REQUIRE(CountWaypoints(messages) == 0);
+}
+
+TEST_CASE("A new route makes the same stops reportable again")
+{
+  auto                      route = MakeWaypointRoute();
+  osmscout::RouteStateAgent agent;
+  const Timestamp           t0 = At(33000);
+
+  agent.Process(std::make_shared<osmscout::RouteUpdateMessage>(t0, route, osmscout::vehicleCar));
+
+  auto messages = agent.Process(MakePositionMessage(t0 + std::chrono::seconds(1),
+                                                    route,
+                                                    osmscout::PositionAgent::PositionState::OnRoute,
+                                                    NodeCoord(route, 2),
+                                                    NodeAt(route, 2),
+                                                    0.0));
+  REQUIRE(CountWaypoints(messages) == 1);
+
+  agent.Process(std::make_shared<osmscout::RouteUpdateMessage>(t0 + std::chrono::seconds(2),
+                                                               route,
+                                                               osmscout::vehicleCar));
+
+  messages = agent.Process(MakePositionMessage(t0 + std::chrono::seconds(3),
+                                               route,
+                                               osmscout::PositionAgent::PositionState::OnRoute,
+                                               NodeCoord(route, 0),
+                                               NodeAt(route, 0),
+                                               0.0));
+  REQUIRE(CountWaypoints(messages) == 0);
+
+  messages = agent.Process(MakePositionMessage(t0 + std::chrono::seconds(4),
+                                               route,
+                                               osmscout::PositionAgent::PositionState::OnRoute,
+                                               NodeCoord(route, 2),
+                                               NodeAt(route, 2),
+                                               0.0));
+  REQUIRE(CountWaypoints(messages) == 1);
+  REQUIRE(WaypointAt(messages, 0)->index == 0);
+}
+
+TEST_CASE("A reroute request carries the remaining waypoints")
+{
+  auto                      route = MakeWaypointRoute();
+  osmscout::RouteStateAgent agent;
+  const Timestamp           t0 = At(34000);
+
+  agent.Process(std::make_shared<osmscout::RouteUpdateMessage>(t0, route, osmscout::vehicleCar));
+
+  // Pass the first stop.
+  auto messages = agent.Process(MakePositionMessage(t0 + std::chrono::seconds(1),
+                                                    route,
+                                                    osmscout::PositionAgent::PositionState::OnRoute,
+                                                    NodeCoord(route, 3),
+                                                    NodeAt(route, 3),
+                                                    0.0));
+  REQUIRE(CountWaypoints(messages) == 1);
+
+  // Leave the route.
+  agent.Process(MakePositionMessage(t0 + std::chrono::seconds(2),
+                                    route,
+                                    osmscout::PositionAgent::PositionState::OffRoute,
+                                    NodeCoord(route, 3),
+                                    NodeAt(route, 3),
+                                    0.0));
+
+  // Still off route more than five seconds later.
+  messages = agent.Process(MakePositionMessage(t0 + std::chrono::seconds(8),
+                                               route,
+                                               osmscout::PositionAgent::PositionState::OffRoute,
+                                               NodeCoord(route, 3),
+                                               NodeAt(route, 3),
+                                               0.0));
+
+  auto reroute = FindReroute(messages);
+  REQUIRE(reroute != nullptr);
+  REQUIRE(reroute->remainingWaypoints.size() == 1);
+  REQUIRE(reroute->remainingWaypoints[0] == NodeCoord(route, 4));
+  REQUIRE(reroute->to == NodeCoord(route, 6));
 }

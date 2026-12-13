@@ -40,6 +40,20 @@ QtRouteData::QtRouteData(osmscout::RouteDescription &&routeDescription,
   data->routeWay=std::move(routeWay);
 }
 
+QtRouteData::QtRouteData(osmscout::RouteDescription &&routeDescription,
+                         QList<RouteStep> &&routeSteps,
+                         osmscout::Way &&routeWay,
+                         QList<Waypoint> &&waypoints,
+                         QObject* parent):
+  QObject(parent)
+{
+  data=std::make_shared<PrivateData>();
+  data->routeDescription=std::move(routeDescription);
+  data->routeSteps=std::move(routeSteps);
+  data->routeWay=std::move(routeWay);
+  data->waypoints=std::move(waypoints);
+}
+
 QtRouteData& QtRouteData::operator=(const QtRouteData& other)
 {
   this->data=other.data;
@@ -75,5 +89,49 @@ const osmscout::RouteDescription& QtRouteData::routeDescription() const
 {
   assert(data);
   return data->routeDescription;
+}
+
+int QtRouteData::waypointCount() const
+{
+  return data ? static_cast<int>(data->waypoints.size()) : 0;
+}
+
+const QList<QtRouteData::Waypoint>& QtRouteData::waypoints() const
+{
+  static const QList<Waypoint> empty;
+
+  if (!data) {
+    return empty;
+  }
+
+  return data->waypoints;
+}
+
+QObject* QtRouteData::getWaypoint(int index) const
+{
+  if (!data || index < 0 || index >= static_cast<int>(data->waypoints.size())) {
+    return nullptr;
+  }
+
+  return data->waypoints.at(index).createLocationEntry();
+}
+
+QObject* QtRouteData::Waypoint::createLocationEntry() const
+{
+  auto *entry = new LocationEntry(type,
+                                  label,
+                                  altName,
+                                  objectType,
+                                  adminRegionList,
+                                  database,
+                                  originalCoord,
+                                  bbox,
+                                  nullptr);
+
+  for (const auto &reference : references) {
+    entry->addReference(reference);
+  }
+
+  return entry;
 }
 }

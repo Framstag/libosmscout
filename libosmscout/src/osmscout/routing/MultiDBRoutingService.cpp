@@ -439,66 +439,188 @@ namespace osmscout {
                                                                        parameter);
   }
 
-    /**
-     * Calculate a route going through all the via points
-     *
-     * @param via
-     *    A vector of via points
-     * @param radius
-     *    The maximum radius to search in from the search center in meter
-     * @param parameter
-     *    A RoutingParamater object
-     * @return
-     *    A RoutingResult object
-     */
-    RoutingResult MultiDBRoutingService::CalculateRoute(const std::vector<osmscout::GeoCoord>& via,
-                                                        const Distance &radius,
-                                                        const RoutingParameter& parameter)
+  namespace {
+
+    bool SameRoutePosition(const RoutePosition& a, const RoutePosition& b)
     {
-      RoutingResult              result;
-      std::vector<RoutePosition> routePositions;
+      return a.GetDatabaseId()==b.GetDatabaseId() &&
+             a.GetObjectFileRef()==b.GetObjectFileRef() &&
+             a.GetNodeIndex()==b.GetNodeIndex();
+    }
 
-      assert(!via.empty());
+    /**
+     * Maps the per-leg progress reported by the router to progress over the whole
+     * multi-leg route, so a progress bar is not full after the first leg.
+     */
+    class MultiLegProgress : public RoutingProgress
+    {
+    private:
+      RoutingProgressRef inner;
+      size_t             legIndex=0;
+      size_t             legCount;
 
-      for (const auto& etap : via) {
-        auto posRes=GetClosestRoutableNode(etap,radius);
-        RoutePosition target=posRes.GetRoutePosition();
-
-        if (!target.IsValid()) {
-          return result;
-        }
-
-        routePositions.push_back(target);
+    public:
+      MultiLegProgress(RoutingProgressRef inner, size_t legCount):
+        inner(std::move(inner)),
+        legCount(std::max<size_t>(1,legCount))
+      {
       }
 
-      RoutingResult partialResult;
-      for (size_t   index=0; index<routePositions.size()-1; index++) {
-        RoutePosition fromRoutePosition=routePositions[index];
-        RoutePosition toRoutePosition  =routePositions[index+1];
-
-        partialResult=CalculateRoute(fromRoutePosition,
-                                     toRoutePosition,
-                                     std::nullopt,
-                                     parameter);
-        if (!partialResult.Success()) {
-          result.GetRoute().Clear();
-          result.ClearSectionLengths();
-            
-          return result;
-        }
-
-        /* In intermediary via points the end of the previous part is the start of the */
-        /* next part, we need to remove the duplicate point in the calculated route */
-        if (index<routePositions.size()-2) {
-          partialResult.GetRoute().PopEntry();
-        }
-
-        result.GetRoute().Append(partialResult.GetRoute());
-        result.AppendSectionLength(partialResult.GetRoute().Entries().size());
+      void SetLeg(size_t leg)
+      {
+        legIndex=leg;
       }
 
+      void Reset() override
+      {
+        legIndex=0;
+        if (inner) {
+          inner->Reset();
+        }
+      }
+
+      void Progress(const Distance& currentMaxDistance,
+                    const Distance& overallDistance) override
+      {
+        if (!inner) {
+          return;
+        }
+
+        double legFraction=overallDistance.AsMeter()>0.0
+          ? std::clamp(currentMaxDistance.AsMeter()/overallDistance.AsMeter(),0.0,1.0)
+          : 0.0;
+
+        double global=(static_cast<double>(legIndex)+legFraction)/
+                      static_cast<double>(legCount);
+
+        inner->Progress(Meters(global*1000.0),Meters(1000.0));
+      }
+    };
+  }
+
+  RoutingResult MultiDBRoutingService::CalculateRoute(const std::vector<RoutePosition>& positions,
+                                                       const std::optional<osmscout::Bearing>& initialBearing,
+                                                       const RoutingParameter& parameter)
+  {
+    RoutingResult result;
+
+    std::vector<RoutePosition> effective;
+    effective.reserve(positions.size());
+
+    for (size_t index=0; index<positions.size(); index++) {
+      const RoutePosition& position=positions[index];
+
+      if (!position.IsValid()) {
+        result.SetError(index==0
+                        ? RoutingError::NoStartNode
+                        : (index+1==positions.size()
+                           ? RoutingError::NoTargetNode
+                           : RoutingError::NoViaNode));
+        return result;
+      }
+
+      if (!effective.empty() && SameRoutePosition(effective.back(),position)) {
+        log.Debug() << "Skipping duplicate consecutive routing position";
+        continue;
+      }
+
+      effective.push_back(position);
+    }
+
+    if (effective.size()<2) {
+      log.Error() << "Multi-leg routing requires at least two distinct positions";
+      result.SetError(RoutingError::NoStartNode);
       return result;
     }
+
+    std::shared_ptr<MultiLegProgress> progress;
+    RoutingParameter                  legParameter=parameter;
+
+    if (parameter.GetProgress()) {
+      progress=std::make_shared<MultiLegProgress>(parameter.GetProgress(),
+                                                  effective.size()-1);
+      legParameter.SetProgress(progress);
+    }
+
+    for (size_t index=0; index<effective.size()-1; index++) {
+      if (progress) {
+        progress->SetLeg(index);
+      }
+
+      RoutingResult partialResult=CalculateRoute(effective[index],
+                                                 effective[index+1],
+                                                 index==0
+                                                   ? initialBearing
+                                                   : std::nullopt,
+                                                 legParameter);
+      if (!partialResult.Success()) {
+        result.GetRoute().Clear();
+        result.ClearSectionLengths();
+        result.SetError(partialResult.GetError());
+
+        return result;
+      }
+
+      /* In intermediary via points the end of the previous part is the start of the */
+      /* next part, we need to remove the duplicate point in the calculated route */
+      if (index<effective.size()-2) {
+        if (partialResult.GetRoute().Entries().size()<=1) {
+          log.Error() << "Degenerate leg for waypoint position " << (index+1);
+          result.GetRoute().Clear();
+          result.ClearSectionLengths();
+          result.SetError(RoutingError::NoRouteFound);
+
+          return result;
+        }
+        partialResult.GetRoute().PopEntry();
+      }
+
+      size_t sectionLength=partialResult.GetRoute().Entries().size();
+      result.GetRoute().Append(std::move(partialResult.GetRoute()));
+      result.AppendSectionLength(static_cast<int>(sectionLength));
+    }
+
+    return result;
+  }
+
+  RoutingResult MultiDBRoutingService::CalculateRoute(const std::vector<osmscout::GeoCoord>& via,
+                                                      const Distance &radius,
+                                                      const RoutingParameter& parameter)
+  {
+    RoutingResult result;
+
+    if (via.empty()) {
+      result.SetError(RoutingError::NoStartNode);
+      return result;
+    }
+
+    std::vector<RoutePosition> positions;
+    positions.reserve(via.size());
+
+    for (size_t index=0; index<via.size(); index++) {
+      RouteEndpoint endpoint=RouteEndpoint::Unspecified;
+
+      if (index==0) {
+        endpoint=RouteEndpoint::Start;
+      } else if (index+1==via.size()) {
+        endpoint=RouteEndpoint::Target;
+      }
+
+      auto positionResult=GetClosestRoutableNode(via[index],radius,endpoint);
+      if (!positionResult.IsValid()) {
+        result.SetError(index==0
+                        ? RoutingError::NoStartNode
+                        : (index+1==via.size()
+                           ? RoutingError::NoTargetNode
+                           : RoutingError::NoViaNode));
+        return result;
+      }
+
+      positions.push_back(positionResult.GetRoutePosition());
+    }
+
+    return CalculateRoute(positions,std::nullopt,parameter);
+  }
 
   bool MultiDBRoutingService::PostProcessRouteDescription(RouteDescription &description,
                                                           const std::list<RoutePostprocessor::PostprocessorRef> &postprocessors)

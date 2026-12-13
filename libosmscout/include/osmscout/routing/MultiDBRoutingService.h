@@ -161,6 +161,33 @@ namespace osmscout {
                                  const std::optional<osmscout::Bearing> &bearing,
                                  const RoutingParameter &parameter);
 
+    /**
+     * Calculate a route through the given positions in order:
+     * positions[0] (start), positions[1..n-2] (waypoints), positions[n-1] (target).
+     *
+     * The initial bearing is applied to the first leg only. Consecutive positions that
+     * denote the same RoutePosition are skipped defensively; callers that need a stable
+     * waypoint mapping should deduplicate beforehand.
+     *
+     * On success GetSectionLenghts() has (effectivePositions.size()-1) entries. Entry i
+     * is the number of RouteData entries appended for leg i, counted after the duplicated
+     * boundary entry was removed from all but the final leg. Consequently
+     * sum(GetSectionLenghts()) == GetRoute().Entries().size(), and effective position
+     * j >= 1 is the combined route node at index sum(GetSectionLenghts()[0..j-1]).
+     *
+     * Progress is reported as a global fraction across all legs.
+     */
+    RoutingResult CalculateRoute(const std::vector<RoutePosition>& positions,
+                                 const std::optional<osmscout::Bearing>& initialBearing,
+                                 const RoutingParameter& parameter);
+
+    /**
+     * Resolve each coordinate to a routable node (the first with RouteEndpoint::Start,
+     * the last with RouteEndpoint::Target, the rest with RouteEndpoint::Unspecified)
+     * and calculate a route through them. The list must contain start, waypoints and
+     * target. Failure to resolve the start, a waypoint or the target is reported as
+     * NoStartNode, NoViaNode or NoTargetNode.
+     */
     RoutingResult CalculateRoute(const std::vector<osmscout::GeoCoord>& via,
                                  const Distance &radius,
                                  const RoutingParameter& parameter);

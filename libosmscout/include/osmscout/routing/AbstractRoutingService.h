@@ -81,6 +81,7 @@ namespace osmscout {
    *   the loaded routing data, or the connection is longer than the profile's cost limit allows).
    * - DataFailure: the routing data could not be read (a route node, area or way failed to load).
    * - Aborted: the calculation was cancelled through its breaker.
+   * - NoViaNode: an intermediate waypoint could not be resolved to a routable node.
    */
   enum class RoutingError : uint8_t
   {
@@ -89,7 +90,8 @@ namespace osmscout {
     NoTargetNode,
     NoRouteFound,
     DataFailure,
-    Aborted
+    Aborted,
+    NoViaNode
   };
 
   /**

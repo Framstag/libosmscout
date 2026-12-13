@@ -27,6 +27,20 @@
 
 namespace osmscout {
 
+  namespace {
+    /** How far before a waypoint's route position still counts as having reached it. */
+    constexpr double WaypointArrivalToleranceMeters=20.0;
+  }
+
+  WaypointReachedMessage::WaypointReachedMessage(const Timestamp& timestamp,
+                                                 const GeoCoord& coord,
+                                                 int index)
+      : NavigationMessage(timestamp),
+        coord(coord),
+        index(index)
+  {
+  }
+
   RerouteRequestMessage::RerouteRequestMessage(const Timestamp& timestamp,
                                                const GeoCoord &from,
                                                const std::optional<Bearing> &initialBearing,
@@ -35,6 +49,19 @@ namespace osmscout {
         from(from),
         initialBearing(initialBearing),
         to(to)
+  {
+  }
+
+  RerouteRequestMessage::RerouteRequestMessage(const Timestamp& timestamp,
+                                               const GeoCoord &from,
+                                               const std::optional<Bearing> &initialBearing,
+                                               const GeoCoord &to,
+                                               std::vector<GeoCoord> remainingWaypoints)
+      : NavigationMessage(timestamp),
+        from(from),
+        initialBearing(initialBearing),
+        to(to),
+        remainingWaypoints(std::move(remainingWaypoints))
   {
   }
 
@@ -65,9 +92,35 @@ namespace osmscout {
     if (auto routeUpdateMessage = dynamic_cast<RouteUpdateMessage *>(message.get());
         routeUpdateMessage != nullptr) {
 
-      if (!routeUpdateMessage->routeDescription->Nodes().empty()) {
-        target = routeUpdateMessage->routeDescription->Nodes().rbegin()->GetLocation();
+      pendingWaypoints.clear();
+
+      if (routeUpdateMessage->routeDescription &&
+          !routeUpdateMessage->routeDescription->Nodes().empty()) {
+        const auto& nodes=routeUpdateMessage->routeDescription->Nodes();
+
+        target = nodes.rbegin()->GetLocation();
         targetSetup = true;
+
+        // Route progress is only meaningful when the description carries distances
+        // (DistanceAndTimePostprocessor was run). Without them, a non-empty pending list
+        // could never drain and would suppress TargetReachedMessage forever.
+        if (nodes.back().GetDistance().AsMeter() > 0) {
+          // SectionsPostprocessor marks the node where each section starts: section 1 is the
+          // route start, sections 2..N+1 are the waypoints. The target carries no marker.
+          for (const auto& node : nodes) {
+            auto via = node.GetDescription<RouteDescription::ViaDescription>();
+
+            if (via &&
+                via->GetSectionNumber() >= 2 &&
+                node.GetDistance().AsMeter() > 0) {
+              pendingWaypoints.push_back(PendingWaypoint{node.GetLocation(),
+                                                         node.GetDistance(),
+                                                         via->GetSectionNumber() - 2});
+            }
+          }
+        }
+      } else {
+        targetSetup = false;
       }
     } else if (auto bearingChangedMessage = dynamic_cast<osmscout::BearingChangedMessage*>(message.get());
                bearingChangedMessage != nullptr) {
@@ -83,18 +136,54 @@ namespace osmscout {
         if (state==PositionAgent::PositionState::OffRoute &&
             (now-lastUpdate) > std::chrono::seconds(5) &&
             targetSetup){
+          std::vector<GeoCoord> remaining;
+          remaining.reserve(pendingWaypoints.size());
+          for (const auto& waypoint : pendingWaypoints) {
+            remaining.push_back(waypoint.coord);
+          }
+
           // when we are off-route more than five seconds, trigger rerouting
           result.push_back(std::make_shared<RerouteRequestMessage>(now,
               position.coord,
               bearing,
-              target));
+              target,
+              std::move(remaining)));
         }
       }else{
         state=position.state;
         lastUpdate=now;
       }
 
-      if (targetSetup) {
+      // Report intermediate stops by progress along the route. Progress, not a bare node
+      // index, so a vehicle stopped just before the stop is reported as well.
+      if (position.state==PositionAgent::PositionState::OnRoute &&
+          !pendingWaypoints.empty() &&
+          positionMessage->route &&
+          position.routeNode!=positionMessage->route->Nodes().end() &&
+          positionMessage->route->Nodes().back().GetDistance().AsMeter()>0) {
+
+        auto nextNode=position.routeNode;
+        ++nextNode;
+
+        double progress=position.routeNode->GetDistance().AsMeter();
+        if (nextNode!=positionMessage->route->Nodes().end()) {
+          progress+=position.abscissa*
+            (nextNode->GetDistance().AsMeter()-position.routeNode->GetDistance().AsMeter());
+        }
+
+        while (!pendingWaypoints.empty() &&
+               progress+WaypointArrivalToleranceMeters>=
+                 pendingWaypoints.front().distanceFromStart.AsMeter()) {
+          PendingWaypoint waypoint=pendingWaypoints.front();
+          pendingWaypoints.pop_front();
+
+          result.push_back(std::make_shared<WaypointReachedMessage>(now,
+                                                                    waypoint.coord,
+                                                                    waypoint.index));
+        }
+      }
+
+      if (targetSetup && pendingWaypoints.empty()) {
         auto distanceToTarget = GetEllipsoidalDistance(position.coord, target);
         //log.Debug() << "Distance to target: " << distanceToTarget.AsMeter() << " m";
         if (position.state == PositionAgent::PositionState::OnRoute &&
