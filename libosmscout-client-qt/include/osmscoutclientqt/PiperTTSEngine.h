@@ -98,7 +98,7 @@ private:
    * Phonemize a single name with the espeak-ng voice of the given language.
    * Returns an empty string when phonemization is not possible.
    */
-  QString phonemizeName(const QString &name, const QString &language);
+  QString phonemizeName(const QString &name, const QString &language, int phonemeType);
 
   /**
    * Select the espeak-ng voice for the given language. Returns false when

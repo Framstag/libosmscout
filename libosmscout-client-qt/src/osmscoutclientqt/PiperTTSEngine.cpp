@@ -166,6 +166,11 @@ constexpr int EspeakCharsUtf8 = 1;
 constexpr int EspeakPhonemeMnemonics = 0;
 
 /**
+ * Phonememode producing IPA symbols (International Phonetic Alphabet as UTF-8 characters).
+ */
+constexpr int EspeakPhonemeIpa = 2;
+
+/**
  * espeak-ng return code for success.
  */
 constexpr int EspeakOk = 0;
@@ -378,9 +383,9 @@ bool PiperTTSEngine::ensureEspeakVoice(const QString &language)
   return api.setVoiceByName(it.value().toUtf8().constData()) == EspeakOk;
 }
 
-QString PiperTTSEngine::phonemizeName(const QString &name, const QString &language)
+QString PiperTTSEngine::phonemizeName(const QString &name, const QString &language, int phonemeMode)
 {
-  const QString key = NormalizeLanguage(language) + QChar(0x1f) + name;
+  const QString key = NormalizeLanguage(language) + QChar(0x1f) + QChar('a' + phonemeMode) + QChar(0x1f) + name;
   if (auto it = phonemeCache.constFind(key); it != phonemeCache.constEnd()) {
     return it.value();
   }
@@ -391,11 +396,11 @@ QString PiperTTSEngine::phonemizeName(const QString &name, const QString &langua
   QString phonemes;
 
   while (textPtr != nullptr) {
-    const char *clause = api.textToPhonemes(&textPtr, EspeakCharsUtf8, EspeakPhonemeMnemonics);
+    const char *clause = api.textToPhonemes(&textPtr, EspeakCharsUtf8, phonemeMode);
     if (clause == nullptr) {
       break;
     }
-    phonemes += QString::fromLatin1(clause);
+    phonemes += QString::fromUtf8(clause);
     if (textPtr == nullptr || *static_cast<const char *>(textPtr) == '\0') {
       break;
     }
@@ -461,13 +466,37 @@ QString PiperTTSEngine::applyNamePronunciations(const QString &message,
   while (it.hasNext()) {
     const QRegularExpressionMatch match = it.next();
     const QString name = match.captured(0);
-    const QString phonemes = phonemizeName(name, languageOfNames);
+
+    if (!ensureEspeakVoice(languageOfNames)) {
+      log.Debug() << "PiperTTSEngine: espeak-ng has no voice for "
+                  << NormalizeLanguage(languageOfNames).toStdString()
+                  << ", names are not phonemized";
+      continue;
+    }
+
+    // convert to mnemonics phonemes that can be embedded with libpipper, C api,
+    // there is no support for IPA phonemes in libpiper unlike python wrapper
+    const QString phonemes = phonemizeName(name, languageOfNames, EspeakPhonemeMnemonics);
     if (phonemes.isEmpty()) {
       // leave the name as plain text; the voice language is used for it
       continue;
     }
+
+    if (!ensureEspeakVoice(voice.getLangCode())) {
+      log.Debug() << "PiperTTSEngine: espeak-ng has no voice for "
+                  << NormalizeLanguage(voice.getLangCode()).toStdString()
+                  << ", names are not phonemized";
+      continue;
+    }
+
+    // convert to IPA phonemes using voice language that can be used for checking if the voice supports them
+    const QString ipaPhonemes = phonemizeName("[[" + phonemes + "]]", voice.getLang(), EspeakPhonemeIpa);
+    if (ipaPhonemes.isEmpty()) {
+      // leave the name as plain text; the voice language is used for it
+      continue;
+    }
     // check that all phonemes are supported by the voice; if not, leave the name as plain text
-    if (!std::all_of(phonemes.begin(), phonemes.end(), [&](QChar c){ return voicePhonemes.contains(c); })) {
+    if (!std::all_of(ipaPhonemes.begin(), ipaPhonemes.end(), [&](QChar c){ return voicePhonemes.contains(c); })) {
       log.Warn() << "Some phonemes of name \"" << name.toStdString() << "\" are not supported by the voice, leaving it as plain text";
       continue;
     }
