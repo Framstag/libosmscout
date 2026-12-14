@@ -661,13 +661,13 @@ TEST_CASE("Route state agent reports waypoints in route order")
                                                0.5));
   REQUIRE(CountWaypoints(messages) == 0);
 
-  // 370 m: before the second stop at 400 m.
+  // 360 m: more than the arrival tolerance before the second stop at 400 m.
   messages = agent.Process(MakePositionMessage(t0 + std::chrono::seconds(4),
                                                route,
                                                osmscout::PositionAgent::PositionState::OnRoute,
                                                NodeCoord(route, 3),
                                                NodeAt(route, 3),
-                                               0.7));
+                                               0.6));
   REQUIRE(CountWaypoints(messages) == 0);
 
   // 405 m: the second stop.

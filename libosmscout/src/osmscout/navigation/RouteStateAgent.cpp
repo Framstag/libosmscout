@@ -28,8 +28,12 @@
 namespace osmscout {
 
   namespace {
-    /** How far before a waypoint's route position still counts as having reached it. */
-    constexpr double WaypointArrivalToleranceMeters=20.0;
+    /**
+     * Distance within which a waypoint's route position, or the target, counts as reached.
+     * Stopping a little short of the exact coordinate must still fire, because the position
+     * agent keeps reporting the segment before the stop.
+     */
+    constexpr double ArrivalToleranceMeters=30.0;
   }
 
   WaypointReachedMessage::WaypointReachedMessage(const Timestamp& timestamp,
@@ -172,7 +176,7 @@ namespace osmscout {
         }
 
         while (!pendingWaypoints.empty() &&
-               progress+WaypointArrivalToleranceMeters>=
+               progress+ArrivalToleranceMeters>=
                  pendingWaypoints.front().distanceFromStart.AsMeter()) {
           PendingWaypoint waypoint=pendingWaypoints.front();
           pendingWaypoints.pop_front();
@@ -187,7 +191,7 @@ namespace osmscout {
         auto distanceToTarget = GetEllipsoidalDistance(position.coord, target);
         //log.Debug() << "Distance to target: " << distanceToTarget.AsMeter() << " m";
         if (position.state == PositionAgent::PositionState::OnRoute &&
-            distanceToTarget < Meters(30)) {
+            distanceToTarget < Meters(ArrivalToleranceMeters)) {
 
           result.push_back(std::make_shared<TargetReachedMessage>(now,
                                                                   position.coord,
