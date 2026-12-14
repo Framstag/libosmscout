@@ -72,6 +72,13 @@ signals:
                       const std::optional<osmscout::Bearing> initialBearing,
                       const osmscout::GeoCoord to);
 
+  void rerouteRequestWithWaypoints(const osmscout::GeoCoord from,
+                                   const std::optional<osmscout::Bearing> initialBearing,
+                                   const osmscout::GeoCoord to,
+                                   const QList<osmscout::GeoCoord> remainingWaypoints);
+
+  void waypointReached(const osmscout::GeoCoord coord, int index);
+
   void positionEstimate(const osmscout::PositionAgent::PositionState state,
                         const osmscout::GeoCoord coord,
                         const std::optional<osmscout::Bearing> bearing);

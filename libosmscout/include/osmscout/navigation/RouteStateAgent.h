@@ -25,9 +25,24 @@
 #include <osmscout/navigation/Agents.h>
 #include <osmscout/navigation/PositionAgent.h>
 
+#include <deque>
 #include <optional>
+#include <vector>
 
 namespace osmscout {
+
+  /**
+   * Message created when the vehicle reaches an intermediate waypoint (an extra stop).
+   */
+  struct OSMSCOUT_API WaypointReachedMessage CLASS_FINAL : public NavigationMessage
+  {
+    const GeoCoord coord;  //!< snapped route-node coordinate of the waypoint
+    const int      index;  //!< 0-based order among the route's waypoints
+
+    WaypointReachedMessage(const Timestamp& timestamp,
+                           const GeoCoord& coord,
+                           int index);
+  };
 
   /**
    * Message created when we should compute new route.
@@ -37,11 +52,19 @@ namespace osmscout {
     const GeoCoord from;
     const std::optional<Bearing> initialBearing;
     const GeoCoord to;
+    //! Waypoints not reached yet, in route order. Empty for a route without waypoints.
+    const std::vector<GeoCoord> remainingWaypoints;
 
     RerouteRequestMessage(const Timestamp& timestamp,
                           const GeoCoord &from,
                           const std::optional<Bearing> &initialBearing,
                           const GeoCoord &to);
+
+    RerouteRequestMessage(const Timestamp& timestamp,
+                          const GeoCoord &from,
+                          const std::optional<Bearing> &initialBearing,
+                          const GeoCoord &to,
+                          std::vector<GeoCoord> remainingWaypoints);
   };
 
   struct OSMSCOUT_API TargetReachedMessage CLASS_FINAL : public NavigationMessage
@@ -61,11 +84,19 @@ namespace osmscout {
   class OSMSCOUT_API RouteStateAgent CLASS_FINAL : public NavigationAgent
   {
   private:
+    struct PendingWaypoint
+    {
+      GeoCoord coord;
+      Distance distanceFromStart;
+      int      index;
+    };
+
     Timestamp lastUpdate;
     PositionAgent::PositionState state;
     std::optional<Bearing> bearing;
     GeoCoord target;
     bool targetSetup{false};
+    std::deque<PendingWaypoint> pendingWaypoints;
 
   public:
     explicit RouteStateAgent();

@@ -115,6 +115,10 @@ osmscout_test_project(NAME ReaderScannerPerformanceTest SOURCES src/ReaderScanne
 #---- MultiDBRouting
 osmscout_test_project(NAME MultiDBRoutingTest SOURCES src/MultiDBRoutingTest.cpp COMMAND 50.412 14.534 50.424 14.6013 "${CMAKE_CURRENT_SOURCE_DIR}/data/testregion")
 
+#---- WaypointRouting
+osmscout_test_project(NAME WaypointRoutingTest SOURCES src/WaypointRoutingTest.cpp)
+set_tests_properties(WaypointRoutingTest PROPERTIES ENVIRONMENT "TESTS_TOP_DIR=${CMAKE_CURRENT_SOURCE_DIR}")
+
 #---- NavigationAgent
 osmscout_test_project(NAME NavigationAgentTest SOURCES src/NavigationAgentTest.cpp)
 
@@ -328,6 +332,15 @@ if(${OSMSCOUT_BUILD_CLIENT_QT} AND TARGET OSMScout::ClientQt)
   osmscout_test_project(NAME RouteStepCollisionTest SOURCES src/RouteStepCollisionTest.cpp TARGET OSMScout::Client OSMScout::ClientQt SKIPTEST)
 else()
   message("Skip RouteStepCollision test, libosmscout-client-qt is missing.")
+endif()
+
+#---- QtRouteDataWaypoints
+# The Qt route object carries the requested stops as plain snapshots; getWaypoint() turns one
+# back into a LocationEntry so QML can display it or route to it again.
+if(${OSMSCOUT_BUILD_CLIENT_QT} AND TARGET OSMScout::ClientQt)
+  osmscout_test_project(NAME QtRouteDataWaypointsTest SOURCES src/QtRouteDataWaypointsTest.cpp TARGET OSMScout::Client OSMScout::ClientQt SKIPTEST)
+else()
+  message("Skip QtRouteDataWaypoints test, libosmscout-client-qt is missing.")
 endif()
 
 #---- RenderLabelBounds

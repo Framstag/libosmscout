@@ -154,6 +154,17 @@ void NavigationModule::ProcessMessages(const std::list<osmscout::NavigationMessa
       emit rerouteRequest(req->from,
                           req->initialBearing,
                           req->to);
+
+      emit rerouteRequestWithWaypoints(req->from,
+                                       req->initialBearing,
+                                       req->to,
+                                       QList(req->remainingWaypoints.begin(), req->remainingWaypoints.end()));
+    }
+    else if (auto waypointReachedMessage = dynamic_cast<osmscout::WaypointReachedMessage *>(message.get());
+             waypointReachedMessage != nullptr) {
+
+      emit waypointReached(waypointReachedMessage->coord,
+                           waypointReachedMessage->index);
     }
     else if (auto instructions = dynamic_cast<RouteInstructionsMessage<RouteStep> *>(message.get());
              instructions != nullptr) {

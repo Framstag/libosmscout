@@ -23,6 +23,7 @@
 
 #include <osmscout/Way.h>
 
+#include <osmscoutclientqt/LocationEntry.h>
 #include <osmscoutclientqt/RouteStep.h>
 #include <osmscout/routing/RouteDescription.h>
 
@@ -39,6 +40,31 @@ namespace osmscout {
  */
 class OSMSCOUT_CLIENT_QT_API QtRouteData : public QObject {
   Q_OBJECT
+  Q_PROPERTY(int waypointCount READ waypointCount CONSTANT)
+
+public:
+  /**
+   * A requested intermediate stop. Plain snapshot data: the shared route data must stay
+   * immutable and must not hold QObjects that are read from different threads.
+   */
+  struct OSMSCOUT_CLIENT_QT_API Waypoint {
+    LocationInfo::Type             type{LocationInfo::Type::typeNone};
+    QString                        label;
+    QString                        altName;
+    QString                        objectType;
+    QList<AdminRegionInfoRef>      adminRegionList;
+    QString                        database;
+    QList<osmscout::ObjectFileRef> references;
+    osmscout::GeoCoord             originalCoord;  //!< as requested
+    osmscout::GeoCoord             coord;          //!< snapped route-node coordinate
+    osmscout::GeoBox               bbox;
+    osmscout::Distance             distanceFromStart;
+
+    /**
+     * New LocationEntry (no parent) rebuilt from this snapshot; caller/QML owns it.
+     */
+    QObject* createLocationEntry() const;
+  };
 
 private:
   // Main route data. It may be shared from multiple QtRouteData instances, we have to keep it immutable
@@ -46,6 +72,7 @@ private:
     osmscout::RouteDescription routeDescription;
     QList<RouteStep>           routeSteps;
     osmscout::Way              routeWay;
+    QList<Waypoint>            waypoints;
   };
   using PrivateDataRef = std::shared_ptr<PrivateData>;
 
@@ -59,6 +86,12 @@ public:
   QtRouteData(osmscout::RouteDescription &&routeDescription,
               QList<RouteStep> &&routeSteps,
               osmscout::Way &&routeWay,
+              QObject* parent=nullptr);
+
+  QtRouteData(osmscout::RouteDescription &&routeDescription,
+              QList<RouteStep> &&routeSteps,
+              osmscout::Way &&routeWay,
+              QList<Waypoint> &&waypoints,
               QObject* parent=nullptr);
 
   QtRouteData(QtRouteData &&) = delete;
@@ -78,6 +111,21 @@ public:
 
   const QList<RouteStep>& routeSteps() const;
   const osmscout::RouteDescription& routeDescription() const;
+
+  /**
+   * Number of intermediate stops carried by the route.
+   */
+  int waypointCount() const;
+
+  /**
+   * The intermediate stops in route order.
+   */
+  const QList<Waypoint>& waypoints() const;
+
+  /**
+   * A new LocationEntry for the stop at index, or nullptr when the index is out of range.
+   */
+  Q_INVOKABLE QObject* getWaypoint(int index) const;
 };
 
 }
