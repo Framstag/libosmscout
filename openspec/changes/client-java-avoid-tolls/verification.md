@@ -20,8 +20,8 @@ d9d4aa386935bb029c921a31204b7519952b534c
 # identical to `git rev-parse origin/naviveylin-local:<the same two paths>`
 ```
 
-`SetAvoidTolls`, `TollFeature`, `TollBit` and `GetTollPenaltyFactor` did not exist on `origin/master`
-before the port (a tree-wide search returned no match).
+`SetAvoidTolls`, `TollFeature`, `ObjectVariantData::toll` and `GetTollPenaltyFactor` did not exist on
+`origin/master` before the port (a tree-wide search returned no match).
 
 ## Build
 
@@ -59,6 +59,12 @@ $ ctest --test-dir build -R "RoutingProfileSpeedTest|MultiDBRoutingTest|RoutePos
 
 No existing test was weakened or skipped.
 
+Note from the review follow-up: the first test run aborted `RoutePostprocessorTest` with
+`double free or corruption (out)`. Cause was a stale executable — the test binary was linked against the
+previous `ObjectVariantData` layout (the struct gained a `bool toll`). After
+`cmake --build build --target RoutePostprocessorTest` the test passes. Any consumer of the struct has to be
+rebuilt; that is a build-hygiene consequence of changing a public struct, not a defect of the change.
+
 ## JNI signatures
 
 ```
@@ -81,8 +87,26 @@ this change adds no JNI native method and does not touch the signature set.
 
 Because the feature is unregistered, a type configuration cannot name it and
 `GenRouteDat::Import` builds no `TollFeatureValueReader` (the `GetFeature(TollFeature::NAME)` guard is
-false), so `TollBit()` returns `0` for every way. A database imported by this build is therefore byte-for-
-byte the database the previous build produced.
+false), so `IsToll()` returns `false` for every way. A database imported by this build is therefore
+byte-for-byte the database the previous build produced.
+
+## The toll bit lives at the file boundary only (review follow-up)
+
+`ObjectVariantData` carries `bool toll` beside `grade`; the packing into the grade byte happens in
+`Read`/`Write` and nowhere else, so no reader of `grade` has to mask:
+
+```
+$ grep -rn "TollBit" libosmscout libosmscout-import --include=*.cpp --include=*.h
+libosmscout/src/osmscout/routing/RouteNode.cpp:39:    constexpr uint8_t TollBit=0x80;
+libosmscout/src/osmscout/routing/RouteNode.cpp:78:    toll=(gradeAndToll & TollBit)!=0;
+libosmscout/src/osmscout/routing/RouteNode.cpp:85:   * that could announce a field of its own (see TollBit).
+libosmscout/src/osmscout/routing/RouteNode.cpp:95:    writer.Write((uint8_t)(grade | (toll ? TollBit : 0)));
+```
+
+The constant is file-local (`RouteNode.cpp`), not public API. `Write` asserts `grade<=5`, so a grade can
+never claim the high bit. `operator==`/`operator<` include `toll`, so two ways that differ only in toll
+keep separate lookup entries — the file format and the index content of an import that records no toll stay
+unchanged (`toll=false` packs to the byte the previous build wrote).
 
 ## What was NOT run, and why
 

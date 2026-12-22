@@ -108,7 +108,7 @@ namespace osmscout {
     AccessRestrictedFeatureValueReader *accessRestrictedReader;
     MaxSpeedFeatureValueReader         *maxSpeedReader;
     GradeFeatureValueReader            *gradeReader;
-    // Null while the Toll feature is not enabled in the type files; TollBit() then records no toll.
+    // Null while the Toll feature is not enabled in the type files; IsToll() then records no toll.
     TollFeatureValueReader             *tollReader=nullptr;
 
   private:
@@ -121,7 +121,7 @@ namespace osmscout {
 
     uint8_t GetMaxSpeed(const Way& way) const;
     uint8_t GetGrade(const Way& way) const;
-    uint8_t TollBit(const Way& way) const;
+    bool IsToll(const Way& way) const;
     uint8_t CopyFlags(const Area::Ring& ring) const;
     uint8_t CopyFlagsForward(const Way& way) const;
     uint8_t CopyFlagsBackward(const Way& way) const;
@@ -129,7 +129,8 @@ namespace osmscout {
     uint16_t RegisterOrUseObjectVariantData(std::map<ObjectVariantData,uint16_t>& routeDataMap,
                                             const TypeInfoRef& type,
                                             uint8_t maxSpeed,
-                                            uint8_t grade);
+                                            uint8_t grade,
+                                            bool toll);
 
     bool IsAnyRoutable(Progress& progress,
                        const RawRouteNode& node,

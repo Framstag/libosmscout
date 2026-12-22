@@ -45,7 +45,8 @@ and a stored database reaches the user only through whoever builds it.
   only when the provider rebuilds against a libosmscout carrying this change and with a type file that
   declares the feature. Until then the bridge change is correct and inert — the honest state the issue asks
   for.
-- Not affected: the index's file layout. The toll signal travels in the spare high bits of the grade byte,
-  so a database imported before this change reads back as "no toll information" instead of misparsing.
+- Not affected: the index's file layout. The toll signal rides in the spare high bit of the grade byte —
+  `ObjectVariantData` carries it as a `bool` and `Read`/`Write` do the packing — so a database imported
+  before this change reads back as "no toll information" instead of misparsing.
 - No `FILE_FORMAT_VERSION` bump: the feature stays compiled but unregistered, so no database produced by
   this build differs from one produced by the previous build.

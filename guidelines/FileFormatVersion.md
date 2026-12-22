@@ -153,8 +153,8 @@ the database the previous build produced — measured on a re-imported extract: 
 Why this state is worth having: the feature is reviewable, testable in isolation (a hand-written
 `--typefile` can declare it) and one edit away from use, without taking on the bump's release cost. What it
 is not: enabled. A reader for a feature the type configuration does not know asserts (`FeatureValueReader`),
-so any code that consumes such a feature must guard its reader — `GenRouteDat::TollBit()` returns `0` when
-its reader is null.
+so any code that consumes such a feature must guard its reader — `GenRouteDat::IsToll()` returns `false`
+when its reader is null.
 
 Enabling it is the bump, in one change:
 

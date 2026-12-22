@@ -22,38 +22,47 @@ Flow, from tag to priced edge:
 OSM way (toll=yes)
    │  import, GenRouteDat inspects the way it already registers
    ▼
-ObjectVariantData.grade |= TollBit (0x80)          ── index, no layout change
-   │  stored in the object-variant file
+ObjectVariantData{type, maxSpeed, grade, toll=true}  ── in memory: a plain bool
+   │  ObjectVariantData::Write packs it: grade | TollBit (0x80)
+   ▼
+object variant file (layout unchanged)
+   │  ObjectVariantData::Read unpacks it: grade=byte&0x7F, toll=byte&0x80
    ▼
 routing search reads ObjectVariantData
-   │  GetGrade() masks the bit for the speed table
    ▼
 FastestPathRoutingProfile::GetCosts
-   └── avoidTolls && variant.IsToll()  →  outPrice *= tollPenaltyFactor
+   └── avoidTolls && variant.toll  →  outPrice *= tollPenaltyFactor
 ```
 
 ## Decision 1 — where the toll signal lives
 
-**Chosen: one bit in the spare high bits of `grade` (0x80), with masking at every read.**
+**Chosen: a `bool toll` member of `ObjectVariantData`, packed into the spare high bit of `grade` (0x80)
+only in `Read`/`Write`.**
 
-The file layout is untouched: a database imported before this change reads as `grade & 0x7F` in 1..5 and
-`grade & 0x80 == 0`, i.e. "no toll information", which is true. A database imported after it carries the
-bit where the search can see it.
+In memory the two facts are separate fields: `grade` is a grade, `toll` is a toll, and every reader that
+indexes the speed table by grade reads `grade` unchanged — nothing to mask, nothing to forget. The
+packing is a detail of the one pair of functions that touches the file, where it has to be: the record is
+written as `uint32 typeIndex, uint8 maxSpeed, uint8 grade` and the file carries **no version header**, so a
+new field would silently misparse every existing database (fixed-width records, count-sized vector).
 
-**Rejected: a new `uint8 toll` field.** Correct in isolation, but with no version header in the file it
+The file layout is therefore untouched: a database imported before this change reads as a grade in 1..5
+with `toll==false`, i.e. "no toll information", which is true. A database imported after it carries the
+bit where the search can see it. `Write` asserts `grade<=5`, so the high bit cannot be taken by a grade.
+
+Cost of the choice: one byte (plus alignment) per object variant in memory, which is one record per unique
+combination of type, maximum speed, grade and toll — negligible next to the routing graph itself.
+
+**Rejected: a new `uint8 toll` field in the file.** Correct in isolation, but with no version header it
 turns every existing database into a misparse — a silent one, since the record is fixed width and the
 loader has already sized its vector from the count.
 
+**Rejected: keeping the bit packed in the in-memory grade byte.** That is what the first version of this
+change did (`TollBit`, `GetGrade()`, `IsToll()`); it makes every reader of `grade` responsible for masking,
+where forgetting means an out-of-range index into a five-element speed array. Packing at the file boundary
+costs one byte and removes that class of defect.
+
 **Rejected: widening `AccessFeatureValue`.** Same format problem, and it would push a change into the OSM
 tag-mapping path for a single bit.
-
-Cost of the choice: the byte is now two fields, so every reader that indexes the speed table by grade must
-mask. `GetGrade()` returns the low bits; `RoutingProfile.h` `GetMaxSpeed` and `RoutingProfile.cpp`
-`CanUse(RouteNode)` call it. A reader that forgets is an out-of-range index into a five-element array, or a
-wrong-vehicle decision.
-
-Risk: a future field added to the byte collides with `TollBit`. Mitigated by the named constant and the
-"every reader of grade must mask it" comment at its definition.
 
 ## Decision 2 — how the importer learns about tolls
 
@@ -99,7 +108,7 @@ downloads by `typeConfigVersion`. The bump is a coordinated release with the pro
 
 Because `FeatureValueReader` asserts on a feature the type configuration does not know,
 `GenRouteDat::Import` builds its `TollFeatureValueReader` only when `typeConfig->GetFeature(TollFeature::NAME)`
-resolves, and `TollBit()` returns `0` while that reader is null. A type configuration that declares `Toll`
+resolves, and `IsToll()` returns `false` while that reader is null. A type configuration that declares `Toll`
 (a hand-written `--typefile`) gets a recording importer; a normal build records nothing and produces exactly
 the database the previous build produced.
 
