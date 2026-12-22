@@ -59,6 +59,35 @@ $ ctest --test-dir build -R "RoutingProfileSpeedTest|MultiDBRoutingTest|RoutePos
 
 No existing test was weakened or skipped.
 
+## The packing has its own test (review follow-up)
+
+`Tests/src/ObjectVariantDataTest.cpp`, registered in `Tests/CMakeLists.txt` and `Tests/meson.build`
+(`Check object variant data packing`), pins the packing that only `Read`/`Write` perform:
+
+- round trip over every grade 1..5 × maximum speed 0/50/130 × toll false/true;
+- the raw grade byte: `grade | 0x80` for a toll way, `grade` for a free one (the last byte of the record);
+- a hand-written pre-change record (`WriteNumber(typeIndex), maxSpeed, grade`) reading back as no toll —
+  the compatibility claim the file format depends on;
+- a `std::map<ObjectVariantData,uint16_t>` keeping two variants that differ only in toll apart, which is
+  how `GenRouteDat` keys its lookup table.
+
+```
+$ ctest --test-dir build -R ObjectVariantDataTest --output-on-failure
+1/1 Test #59: ObjectVariantDataTest ............   Passed
+$ (cd build-meson && meson test "Check object variant data packing")
+1/1 libosmscout:Check object variant data packing OK
+```
+
+The test discriminates — each probe below breaks one guarded behaviour and the named cases fail:
+
+| Probe | Fails |
+|---|---|
+| `Write` writes `grade` without `TollBit` | the toll round-trip case and the raw-byte case |
+| `Read` sets `grade=gradeAndToll` without the mask | both grade assertions (a stored grade of 3 reads as 131) |
+| `operator==` ignores `toll` | the lookup-key case (`freeWay==tollWay`) |
+
+Restored, all 167 tests pass (`ctest --test-dir build -j4`: 100% of 167).
+
 Note from the review follow-up: the first test run aborted `RoutePostprocessorTest` with
 `double free or corruption (out)`. Cause was a stale executable — the test binary was linked against the
 previous `ObjectVariantData` layout (the struct gained a `bool toll`). After

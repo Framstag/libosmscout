@@ -373,6 +373,16 @@ FileScannerWriterTest = executable('FileScannerWriterTest',
 
 test('Check File access implementation', FileScannerWriterTest)
 
+ObjectVariantDataTest = executable('ObjectVariantDataTest',
+                               'src/ObjectVariantDataTest.cpp',
+                               include_directories: [testIncDir, osmscoutIncDir],
+                               dependencies: [mathDep, openmpDep, catch2MainDep],
+                               link_with: [osmscout],
+                               install: true,
+                               install_dir: testInstallDir)
+
+test('Check object variant data packing', ObjectVariantDataTest)
+
 FileTest = executable('FileTest',
              'src/FileTest.cpp',
              include_directories: [testIncDir, osmscoutIncDir],

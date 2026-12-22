@@ -49,6 +49,13 @@
 - [x] 6.2 Run the existing routing-related tests (`RoutingProfileSpeedTest`, `MultiDBRoutingTest`,
   `RoutePostprocessorTest`, `NavigationAgentTest`) after rebuilding them; all pass, none weakened.
 - [x] 6.3 `bash scripts/check-jni-signatures.sh`: this change adds no JNI native method.
+- [x] 6.4 Add `Tests/src/ObjectVariantDataTest.cpp` (registered in `Tests/CMakeLists.txt` and
+  `Tests/meson.build`): round trip over every grade × maximum speed × toll, the raw grade byte pinned to
+  `grade | 0x80` for a toll way and to `grade` for a free one, a hand-written pre-change record reading back
+  as no toll, and a lookup table keeping two variants that differ only in toll apart.
+- [x] 6.5 Prove the test discriminates: dropping the toll bit from `Write`, dropping the grade mask from
+  `Read`, and dropping `toll` from `operator==` each make exactly the guarding cases fail; restore and they
+  pass.
 
 ## 7. Not reproducible in this checkout
 
