@@ -94,6 +94,25 @@ namespace osmscout {
     return 1;
   }
 
+  /**
+   * Whether using the way costs a toll.
+   *
+   * A type configuration that does not declare the Toll feature has no toll information — the feature
+   * exists in the library but is not enabled (guidelines/FileFormatVersion.md, "A feature that exists but
+   * is not enabled") — and its ways read as "no toll": the absence of the signal is never taken as a
+   * statement about price.
+   */
+  bool RouteDataGenerator::IsToll(const Way& way) const
+  {
+    if (tollReader==nullptr) {
+      return false;
+    }
+
+    const TollFeatureValue *tollValue=tollReader->GetValue(way.GetFeatureValueBuffer());
+
+    return tollValue!=nullptr && tollValue->IsToll();
+  }
+
   uint8_t RouteDataGenerator::CopyFlags(const Area::Ring& ring) const
   {
     uint8_t                            flags=0;
@@ -203,14 +222,16 @@ namespace osmscout {
   uint16_t RouteDataGenerator::RegisterOrUseObjectVariantData(std::map<ObjectVariantData,uint16_t>& routeDataMap,
                                                               const TypeInfoRef& type,
                                                               uint8_t maxSpeed,
-                                                              uint8_t grade)
+                                                              uint8_t grade,
+                                                              bool toll)
   {
-    ObjectVariantData routeData;
+    ObjectVariantData routeData{};
     uint16_t          objectVariantIndex;
 
     routeData.type=type;
     routeData.maxSpeed=maxSpeed;
     routeData.grade=grade;
+    routeData.toll=toll;
 
     const auto entry=routeDataMap.find(routeData);
 
@@ -1604,7 +1625,8 @@ namespace osmscout {
               uint16_t objectVariantIndex=RegisterOrUseObjectVariantData(routeDataMap,
                                                                          way->GetType(),
                                                                          GetMaxSpeed(*way),
-                                                                         GetGrade(*way));
+                                                                         GetGrade(*way),
+                                                                         IsToll(*way));
 
               if (way->IsCircular()) {
                 // Circular way routing (similar to current area routing, but respecting isOneway())
@@ -1638,7 +1660,8 @@ namespace osmscout {
               uint16_t objectVariantIndex=RegisterOrUseObjectVariantData(routeDataMap,
                                                                          area->GetType(),
                                                                          0,
-                                                                         1);
+                                                                         1,
+                                                                         false);
 
               routeNode.AddObject(ref,
                                   objectVariantIndex);
@@ -1733,11 +1756,20 @@ namespace osmscout {
     AccessFeatureValueReader           accessReader(*typeConfig);
     MaxSpeedFeatureValueReader         maxSpeedReader(*typeConfig);
     GradeFeatureValueReader            gradeReader(*typeConfig);
+    // The Toll feature exists in the library but is not enabled in the type files, so a type config that
+    // declares it is the exception. Constructing a reader for a feature the config does not know asserts
+    // in FeatureValueReader, hence the guard; without it every way reads as "no toll".
+    std::unique_ptr<TollFeatureValueReader> tollReaderHolder;
+
+    if (typeConfig->GetFeature(TollFeature::NAME)) {
+      tollReaderHolder=std::make_unique<TollFeatureValueReader>(*typeConfig);
+    }
 
     this->accessRestrictedReader=&accessRestrictedReader;
     this->accessReader=&accessReader;
     this->maxSpeedReader=&maxSpeedReader;
     this->gradeReader=&gradeReader;
+    this->tollReader=tollReaderHolder.get();
 
     //
     // Handling of restriction relations

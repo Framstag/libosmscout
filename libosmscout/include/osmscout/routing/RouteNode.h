@@ -45,6 +45,7 @@ namespace osmscout {
     TypeInfoRef type;     //!< The type of the object
     uint8_t     maxSpeed; //!< Maximum speed allowed on the way
     uint8_t     grade;    //!< Quality of road/track 1 (good)...5 (bad)
+    bool        toll;     //!< Using the object costs a toll
 
     bool operator==(const ObjectVariantData& other) const;
     bool operator<(const ObjectVariantData& other) const;

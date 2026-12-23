@@ -247,6 +247,9 @@ osmscout_test_project(NAME FileTest SOURCES src/FileTest.cpp)
 #---- FileScannerWriter
 osmscout_test_project(NAME FileScannerWriterTest SOURCES src/FileScannerWriterTest.cpp)
 
+#---- ObjectVariantData
+osmscout_test_project(NAME ObjectVariantDataTest SOURCES src/ObjectVariantDataTest.cpp)
+
 #---- GeoCoordParse
 osmscout_test_project(NAME GeoCoordParseTest SOURCES src/GeoCoordParseTest.cpp)
 

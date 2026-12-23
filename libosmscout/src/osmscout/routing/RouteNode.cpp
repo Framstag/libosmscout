@@ -26,9 +26,32 @@
 
 namespace osmscout {
 
+  namespace {
+
+    /**
+     * The bit in the stored grade byte that records that using the object costs a toll.
+     *
+     * It is packed into the grade byte only in Read()/Write(): the object variant file carries no version
+     * header, so a new field would silently misparse every existing database, while the high bits of the
+     * grade byte are free (the grade itself is 1...5). A database written before this signal existed reads
+     * back as "no toll information", which is true. In memory the two are separate members.
+     */
+    constexpr uint8_t TollBit=0x80;
+
+    /**
+     * The mask that keeps the grade out of the stored byte.
+     */
+    constexpr uint8_t GradeMask=0x7F;
+
+    /**
+     * The highest grade (SoftGrade), which is what the grade field is guaranteed to hold.
+     */
+    constexpr uint8_t MaxGrade=5;
+  }
+
   bool ObjectVariantData::operator==(const ObjectVariantData& other) const
   {
-    return type==other.type && maxSpeed==other.maxSpeed && grade==other.grade;
+    return type==other.type && maxSpeed==other.maxSpeed && grade==other.grade && toll==other.toll;
   }
 
   bool ObjectVariantData::operator<(const ObjectVariantData& other) const
@@ -37,7 +60,7 @@ namespace osmscout {
       return type->GetIndex()<other.type->GetIndex();
     }
 
-    return std::tie(maxSpeed, grade) < std::tie(other.maxSpeed, other.grade);
+    return std::tie(maxSpeed, grade, toll) < std::tie(other.maxSpeed, other.grade, other.toll);
   }
 
   void ObjectVariantData::Read(const TypeConfig& typeConfig,
@@ -48,19 +71,28 @@ namespace osmscout {
     type=typeConfig.GetTypeInfo(typeIndex);
 
     maxSpeed=scanner.ReadUInt8();
-    grade=scanner.ReadUInt8();
+
+    uint8_t gradeAndToll=scanner.ReadUInt8();
+
+    grade=gradeAndToll & GradeMask;
+    toll=(gradeAndToll & TollBit)!=0;
   }
 
   /**
    * Write the data to the given FileWriter.
    *
+   * The toll signal is packed into the high bit of the grade byte, because the file has no version header
+   * that could announce a field of its own (see TollBit).
+   *
    * @throws IOException
    */
   void ObjectVariantData::Write(FileWriter& writer) const
   {
+    assert(grade<=MaxGrade);
+
     writer.WriteNumber((uint32_t)type->GetIndex());
     writer.Write(maxSpeed);
-    writer.Write(grade);
+    writer.Write((uint8_t)(grade | (toll ? TollBit : 0)));
   }
 
   uint8_t RouteNode::AddObject(const ObjectFileRef& object,
