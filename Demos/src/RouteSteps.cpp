@@ -224,27 +224,28 @@ namespace {
 
     switch (vehicle) {
       case osmscout::vehicleCar: {
-        std::map<std::string,double> carSpeedMap;
-
-        carSpeedMap["highway_motorway"]=110.0;
-        carSpeedMap["highway_motorway_trunk"]=100.0;
-        carSpeedMap["highway_motorway_primary"]=70.0;
-        carSpeedMap["highway_motorway_link"]=60.0;
-        carSpeedMap["highway_motorway_junction"]=60.0;
-        carSpeedMap["highway_trunk"]=100.0;
-        carSpeedMap["highway_trunk_link"]=60.0;
-        carSpeedMap["highway_primary"]=70.0;
-        carSpeedMap["highway_primary_link"]=60.0;
-        carSpeedMap["highway_secondary"]=60.0;
-        carSpeedMap["highway_secondary_link"]=50.0;
-        carSpeedMap["highway_tertiary_link"]=55.0;
-        carSpeedMap["highway_tertiary"]=55.0;
-        carSpeedMap["highway_unclassified"]=50.0;
-        carSpeedMap["highway_road"]=50.0;
-        carSpeedMap["highway_residential"]=20.0;
-        carSpeedMap["highway_roundabout"]=40.0;
-        carSpeedMap["highway_living_street"]=10.0;
-        carSpeedMap["highway_service"]=30.0;
+        const std::vector<std::pair<std::string,double>> carSpeeds{
+          {"highway_motorway", 110.0},
+          {"highway_motorway_trunk", 100.0},
+          {"highway_motorway_primary", 70.0},
+          {"highway_motorway_link", 60.0},
+          {"highway_motorway_junction", 60.0},
+          {"highway_trunk", 100.0},
+          {"highway_trunk_link", 60.0},
+          {"highway_primary", 70.0},
+          {"highway_primary_link", 60.0},
+          {"highway_secondary", 60.0},
+          {"highway_secondary_link", 50.0},
+          {"highway_tertiary_link", 55.0},
+          {"highway_tertiary", 55.0},
+          {"highway_unclassified", 50.0},
+          {"highway_road", 50.0},
+          {"highway_residential", 20.0},
+          {"highway_roundabout", 40.0},
+          {"highway_living_street", 10.0},
+          {"highway_service", 30.0}
+        };
+        std::map<std::string,double> carSpeedMap(carSpeeds.begin(), carSpeeds.end());
 
         profile->ParametrizeForCar(*typeConfig,
                                   carSpeedMap,
@@ -596,22 +597,22 @@ namespace {
     // The postprocessor chain of libosmscout-client-java/src/OSMScoutClient.cpp, in its order: the
     // destination record is attached before the instruction postprocessor places the manoeuvres,
     // and the instruction postprocessor is what carries a record onto the node it words.
-    std::list<osmscout::RoutePostprocessor::PostprocessorRef> postprocessors{
-      std::make_shared<osmscout::RoutePostprocessor::DistanceAndTimePostprocessor>(),
-      std::make_shared<osmscout::RoutePostprocessor::StartPostprocessor>("Start"),
-      std::make_shared<osmscout::RoutePostprocessor::TargetPostprocessor>("Target"),
-      std::make_shared<osmscout::RoutePostprocessor::WayNamePostprocessor>(),
-      std::make_shared<osmscout::RoutePostprocessor::WayTypePostprocessor>(),
-      std::make_shared<osmscout::RoutePostprocessor::CrossingWaysPostprocessor>(),
-      std::make_shared<osmscout::RoutePostprocessor::DirectionPostprocessor>(),
-      std::make_shared<osmscout::RoutePostprocessor::LanesPostprocessor>(),
-      std::make_shared<osmscout::RoutePostprocessor::SuggestedLanesPostprocessor>(),
-      std::make_shared<osmscout::RoutePostprocessor::MotorwayJunctionPostprocessor>(),
-      std::make_shared<osmscout::RoutePostprocessor::DestinationPostprocessor>(),
-      std::make_shared<osmscout::RoutePostprocessor::MaxSpeedPostprocessor>(),
-      std::make_shared<osmscout::RoutePostprocessor::InstructionPostprocessor>(),
-      std::make_shared<osmscout::RoutePostprocessor::POIsPostprocessor>()
-    };
+    std::list<osmscout::RoutePostprocessor::PostprocessorRef> postprocessors;
+
+    postprocessors.push_back(std::make_shared<osmscout::RoutePostprocessor::DistanceAndTimePostprocessor>());
+    postprocessors.push_back(std::make_shared<osmscout::RoutePostprocessor::StartPostprocessor>("Start"));
+    postprocessors.push_back(std::make_shared<osmscout::RoutePostprocessor::TargetPostprocessor>("Target"));
+    postprocessors.push_back(std::make_shared<osmscout::RoutePostprocessor::WayNamePostprocessor>());
+    postprocessors.push_back(std::make_shared<osmscout::RoutePostprocessor::WayTypePostprocessor>());
+    postprocessors.push_back(std::make_shared<osmscout::RoutePostprocessor::CrossingWaysPostprocessor>());
+    postprocessors.push_back(std::make_shared<osmscout::RoutePostprocessor::DirectionPostprocessor>());
+    postprocessors.push_back(std::make_shared<osmscout::RoutePostprocessor::LanesPostprocessor>());
+    postprocessors.push_back(std::make_shared<osmscout::RoutePostprocessor::SuggestedLanesPostprocessor>());
+    postprocessors.push_back(std::make_shared<osmscout::RoutePostprocessor::MotorwayJunctionPostprocessor>());
+    postprocessors.push_back(std::make_shared<osmscout::RoutePostprocessor::DestinationPostprocessor>());
+    postprocessors.push_back(std::make_shared<osmscout::RoutePostprocessor::MaxSpeedPostprocessor>());
+    postprocessors.push_back(std::make_shared<osmscout::RoutePostprocessor::InstructionPostprocessor>());
+    postprocessors.push_back(std::make_shared<osmscout::RoutePostprocessor::POIsPostprocessor>());
 
     osmscout::RoutePostprocessor postprocessor;
 

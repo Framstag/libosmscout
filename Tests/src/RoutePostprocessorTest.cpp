@@ -1554,6 +1554,16 @@ TEST_CASE("Suggest through lanes at a virtual junction where a new lane appears"
 }
 
 
+namespace {
+  FeatureSetupFn CarRoad(const std::string &name)
+  {
+    return [name](AccessFeatureValue* access, LanesFeatureValue*, NameFeatureValue* featureName){
+      access->SetAccess(AccessFeatureValue::carForward);
+      featureName->SetName(name);
+    };
+  }
+}
+
 /**
  * A bend on a motorway link is not a second instruction (measured on the A 45 -> A 40 link at Kreuz
  * Dortmund-West, 2026-11-28: a `MOTORWAY_CHANGE` at 13.0 km worded "A 40 towards Essen", then a
@@ -1573,17 +1583,11 @@ TEST_CASE("A bend on a motorway link is suppressed only where the link already d
 
   ObjectFileRef linkRef=databaseBuilder.AddMotorwayLink(
     {GeoCoord(51.5600, 7.42000), GeoCoord(51.5550, 7.40500)},
-    [](AccessFeatureValue* access, LanesFeatureValue*, NameFeatureValue* name){
-      access->SetAccess(AccessFeatureValue::carForward);
-      name->SetName("A 40");
-    });
+    CarRoad("A 40"));
 
   ObjectFileRef streetRef=databaseBuilder.AddHighway(
     {GeoCoord(51.5550, 7.40500), GeoCoord(51.5150, 7.36000)},
-    [](AccessFeatureValue* access, LanesFeatureValue*, NameFeatureValue* name){
-      access->SetAccess(AccessFeatureValue::carForward);
-      name->SetName("Kruppstraße");
-    });
+    CarRoad("Kruppstraße"));
 
   MockContext context(databaseBuilder.Build());
 
@@ -1637,25 +1641,16 @@ TEST_CASE("A turn off a motorway link run keeps its description")
 
   ObjectFileRef a40Ref=databaseBuilder.AddMotorway(
     {GeoCoord(51.5520, 7.40400), GeoCoord(51.5300, 7.38000)},
-    [](AccessFeatureValue* access, LanesFeatureValue*, NameFeatureValue* name){
-      access->SetAccess(AccessFeatureValue::carForward);
-      name->SetName("Ruhrschnellweg (A 40)");
-    });
+    CarRoad("Ruhrschnellweg (A 40)"));
 
   // The exit ramp: the route leaves the motorway here, so the link run is over at the next node.
   ObjectFileRef rampRef=databaseBuilder.AddMotorwayLink(
     {GeoCoord(51.5300, 7.38000), GeoCoord(51.5250, 7.37200)},
-    [](AccessFeatureValue* access, LanesFeatureValue*, NameFeatureValue* name){
-      access->SetAccess(AccessFeatureValue::carForward);
-      name->SetName("A 40");
-    });
+    CarRoad("A 40"));
 
   ObjectFileRef streetRef=databaseBuilder.AddHighway(
     {GeoCoord(51.5250, 7.37200), GeoCoord(51.5150, 7.36000)},
-    [](AccessFeatureValue* access, LanesFeatureValue*, NameFeatureValue* name){
-      access->SetAccess(AccessFeatureValue::carForward);
-      name->SetName("Kruppstraße");
-    });
+    CarRoad("Kruppstraße"));
 
   MockContext context(databaseBuilder.Build());
 
