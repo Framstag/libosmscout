@@ -1002,6 +1002,15 @@ RouteStartTest = executable('RouteStartTest',
 
 test('Check route start', RouteStartTest)
 
+RouteTargetTest = executable('RouteTargetTest',
+             'src/RouteTargetTest.cpp',
+             include_directories: [testIncDir, include_directories('../libosmscout-client-java/src')],
+             dependencies: [catch2MainDep],
+             install: true,
+             install_dir: testInstallDir)
+
+test('Check route target', RouteTargetTest)
+
 RoutingProfileSpeedTest = executable('RoutingProfileSpeedTest',
              'src/RoutingProfileSpeedTest.cpp',
              include_directories: [testIncDir, include_directories('../libosmscout-client-java/src')],

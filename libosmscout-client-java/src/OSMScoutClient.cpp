@@ -79,6 +79,7 @@
 #include "route_failure_kind.h"
 #include "route_length.h"
 #include "route_start.h"
+#include "route_target.h"
 #include "route_step_time.h"
 #include "routing_profile_speed.h"
 #include "routing_progress_throttle.h"
@@ -7358,6 +7359,11 @@ Java_com_framstag_libosmscout_client_OSMScoutClient_calculateRouteWithObjectsWit
       // polyline count the approach once (helpers: route_start.h). 0.0 means "the start was on the
       // network": the description is left untouched and the polyline gets no extra vertex.
       double startApproachMeters = 0.0;
+      // The published route ends at the requested target (decision #707, mirroring route_start.h).
+      // When the requested target lies off the network by more than the snap tolerance, the last
+      // description node takes the requested position and its distance carries the approach, so the
+      // last leg, the description total and the drawn polyline count the approach once.
+      double targetApproachMeters = 0.0;
       // The route's manoeuvres as structured steps, next to the description lines (spec:
       // route-calculation - a calculated route publishes structured steps). The collection does
       // not depend on the description lines, so a mismatch in the lines never discards the steps.
@@ -7553,6 +7559,33 @@ Java_com_framstag_libosmscout_client_OSMScoutClient_calculateRouteWithObjectsWit
               }
             }
 
+            // Move the published target to the requested position before the step collector reads
+            // the description: the steps, the live route description and the polyline then all end
+            // at one target (#707 decision).
+            if (!descResult.GetDescription()->Nodes().empty()) {
+              auto &nodes = descResult.GetDescription()->Nodes();
+              auto &lastNode = nodes.back();
+              const osmscout::GeoCoord snappedTarget = lastNode.GetLocation();
+              const double approachMeters = naviveylin::RouteTargetApproachMeters(
+                  snappedTarget.GetLat(), snappedTarget.GetLon(), dest.GetLat(), dest.GetLon());
+
+              if (naviveylin::ShouldAppendRouteTarget(approachMeters)) {
+                targetApproachMeters = approachMeters;
+                lastNode.SetLocation(osmscout::GeoCoord(dest.GetLat(), dest.GetLon()));
+                lastNode.SetDistance(osmscout::Distance::Of<osmscout::Meter>(
+                    naviveylin::RouteTargetNodeDistanceMeters(lastNode.GetDistance().AsMeter(),
+                                                              approachMeters)));
+
+                // Metres, tolerance and the decision only - a position never reaches a log line.
+                osmscout::log.Info() << "Route target: the requested target lies "
+                                     << static_cast<std::size_t>(approachMeters)
+                                     << " m from the snapped node (tolerance "
+                                     << static_cast<std::size_t>(
+                                            naviveylin::kRouteTargetSnapToleranceMeters)
+                                     << " m), so the approach is published as the last segment";
+              }
+            }
+
             // One step per described route node, carrying that node's manoeuvre data without a
             // client having to read a description line (spec: route-calculation - a calculated
             // route publishes structured steps).
@@ -7648,7 +7681,9 @@ Java_com_framstag_libosmscout_client_OSMScoutClient_calculateRouteWithObjectsWit
       // routed geometry (spec: route-description - The published route starts at the requested start
       // position; design D1/D2). polylineMeters below then measures the drawn line, approach included.
       const bool prependStart = startApproachMeters > 0.0;
-      jsize count = static_cast<jsize>(points.size()) + (prependStart ? 1 : 0);
+      const bool appendTarget = targetApproachMeters > 0.0;
+      jsize count = static_cast<jsize>(points.size()) + (prependStart ? 1 : 0) + (appendTarget ? 1 : 0);
+      const jsize targetIndex = count - 1;
 
       // Fill latitudes array
       jdoubleArray lats = threadEnv->NewDoubleArray(count);
@@ -7656,7 +7691,9 @@ Java_com_framstag_libosmscout_client_OSMScoutClient_calculateRouteWithObjectsWit
       for (jsize i = 0; i < count; i++) {
         latValues[i] = (prependStart && i == 0)
             ? start.GetLat()
-            : points[static_cast<size_t>(i - (prependStart ? 1 : 0))].GetLat();
+            : (appendTarget && i == targetIndex)
+                ? dest.GetLat()
+                : points[static_cast<size_t>(i - (prependStart ? 1 : 0))].GetLat();
       }
       threadEnv->SetDoubleArrayRegion(lats, 0, count, latValues.data());
 
@@ -7666,7 +7703,9 @@ Java_com_framstag_libosmscout_client_OSMScoutClient_calculateRouteWithObjectsWit
       for (jsize i = 0; i < count; i++) {
         lonValues[i] = (prependStart && i == 0)
             ? start.GetLon()
-            : points[static_cast<size_t>(i - (prependStart ? 1 : 0))].GetLon();
+            : (appendTarget && i == targetIndex)
+                ? dest.GetLon()
+                : points[static_cast<size_t>(i - (prependStart ? 1 : 0))].GetLon();
       }
       threadEnv->SetDoubleArrayRegion(lons, 0, count, lonValues.data());
 
@@ -7868,6 +7907,11 @@ Java_com_framstag_libosmscout_client_OSMScoutClient_calculateRouteWithObjectsAsy
       // polyline count the approach once (helpers: route_start.h). 0.0 means "the start was on the
       // network": the description is left untouched and the polyline gets no extra vertex.
       double startApproachMeters = 0.0;
+      // The published route ends at the requested target (decision #707, mirroring route_start.h).
+      // When the requested target lies off the network by more than the snap tolerance, the last
+      // description node takes the requested position and its distance carries the approach, so the
+      // last leg, the description total and the drawn polyline count the approach once.
+      double targetApproachMeters = 0.0;
       // The route's manoeuvres as structured steps, next to the description lines (spec:
       // route-calculation - a calculated route publishes structured steps). The collection does
       // not depend on the description lines, so a mismatch in the lines never discards the steps.
@@ -8138,6 +8182,33 @@ Java_com_framstag_libosmscout_client_OSMScoutClient_calculateRouteWithObjectsAsy
               }
             }
 
+            // Move the published target to the requested position before the step collector reads
+            // the description: the steps, the live route description and the polyline then all end
+            // at one target (#707 decision).
+            if (!descResult.GetDescription()->Nodes().empty()) {
+              auto &nodes = descResult.GetDescription()->Nodes();
+              auto &lastNode = nodes.back();
+              const osmscout::GeoCoord snappedTarget = lastNode.GetLocation();
+              const double approachMeters = naviveylin::RouteTargetApproachMeters(
+                  snappedTarget.GetLat(), snappedTarget.GetLon(), dest.GetLat(), dest.GetLon());
+
+              if (naviveylin::ShouldAppendRouteTarget(approachMeters)) {
+                targetApproachMeters = approachMeters;
+                lastNode.SetLocation(osmscout::GeoCoord(dest.GetLat(), dest.GetLon()));
+                lastNode.SetDistance(osmscout::Distance::Of<osmscout::Meter>(
+                    naviveylin::RouteTargetNodeDistanceMeters(lastNode.GetDistance().AsMeter(),
+                                                              approachMeters)));
+
+                // Metres, tolerance and the decision only - a position never reaches a log line.
+                osmscout::log.Info() << "Route target: the requested target lies "
+                                     << static_cast<std::size_t>(approachMeters)
+                                     << " m from the snapped node (tolerance "
+                                     << static_cast<std::size_t>(
+                                            naviveylin::kRouteTargetSnapToleranceMeters)
+                                     << " m), so the approach is published as the last segment";
+              }
+            }
+
             // One step per described route node, carrying that node's manoeuvre data without a
             // client having to read a description line (spec: route-calculation - a calculated
             // route publishes structured steps).
@@ -8236,7 +8307,9 @@ Java_com_framstag_libosmscout_client_OSMScoutClient_calculateRouteWithObjectsAsy
       // routed geometry (spec: route-description - The published route starts at the requested start
       // position; design D1/D2). polylineMeters below then measures the drawn line, approach included.
       const bool prependStart = startApproachMeters > 0.0;
-      jsize count = static_cast<jsize>(points.size()) + (prependStart ? 1 : 0);
+      const bool appendTarget = targetApproachMeters > 0.0;
+      jsize count = static_cast<jsize>(points.size()) + (prependStart ? 1 : 0) + (appendTarget ? 1 : 0);
+      const jsize targetIndex = count - 1;
 
       // Fill latitudes array
       jdoubleArray lats = threadEnv->NewDoubleArray(count);
@@ -8244,7 +8317,9 @@ Java_com_framstag_libosmscout_client_OSMScoutClient_calculateRouteWithObjectsAsy
       for (jsize i = 0; i < count; i++) {
         latValues[i] = (prependStart && i == 0)
             ? start.GetLat()
-            : points[static_cast<size_t>(i - (prependStart ? 1 : 0))].GetLat();
+            : (appendTarget && i == targetIndex)
+                ? dest.GetLat()
+                : points[static_cast<size_t>(i - (prependStart ? 1 : 0))].GetLat();
       }
       threadEnv->SetDoubleArrayRegion(lats, 0, count, latValues.data());
 
@@ -8254,7 +8329,9 @@ Java_com_framstag_libosmscout_client_OSMScoutClient_calculateRouteWithObjectsAsy
       for (jsize i = 0; i < count; i++) {
         lonValues[i] = (prependStart && i == 0)
             ? start.GetLon()
-            : points[static_cast<size_t>(i - (prependStart ? 1 : 0))].GetLon();
+            : (appendTarget && i == targetIndex)
+                ? dest.GetLon()
+                : points[static_cast<size_t>(i - (prependStart ? 1 : 0))].GetLon();
       }
       threadEnv->SetDoubleArrayRegion(lons, 0, count, lonValues.data());
 
