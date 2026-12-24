@@ -27,6 +27,7 @@
 #include <vector>
 
 #include <osmscout/TypeConfig.h>
+#include <osmscout/projection/MercatorProjection.h>
 #include <osmscoutmap/PatternLookup.h>
 #include <osmscoutmap/StyleConfig.h>
 
@@ -88,6 +89,58 @@ TEST_CASE("StyleConfig returns empty symbol list for stylesheet without symbols"
 
   REQUIRE(styleConfig.Load(oss.string()));
   REQUIRE(styleConfig.GetSymbolNames().empty());
+}
+
+TEST_CASE("StyleConfig reads the reference of the centering of icons and texts", "[StyleConfig]")
+{
+  std::filesystem::path tmp=std::filesystem::path(GetEnv("TESTS_TMP_DIR",
+                                                         std::filesystem::temp_directory_path().string()));
+  std::filesystem::path oss=tmp / "StyleConfigRefCenter.oss";
+
+  {
+    std::ofstream file(oss);
+
+    file << "OSS" << std::endl;
+    file << "  STYLE" << std::endl;
+    file << "    [TYPE place_city] {" << std::endl;
+    file << "      NODE.TEXT { label: Name.name; position: 1; }" << std::endl;
+    file << "      NODE.ICON { name: city; position: 2; refCenter: true; }" << std::endl;
+    file << "    }" << std::endl;
+    file << "    [TYPE place_town] {" << std::endl;
+    file << "      NODE.ICON { name: town; position: 1; }" << std::endl;
+    file << "      NODE.TEXT { label: Name.name; position: 2; refCenter: true; }" << std::endl;
+    file << "    }" << std::endl;
+    file << "END" << std::endl;
+  }
+
+  auto                  typeConfig=LoadTypeConfig();
+  osmscout::StyleConfig styleConfig(typeConfig);
+
+  REQUIRE(styleConfig.Load(oss.string()));
+
+  osmscout::MercatorProjection projection;
+
+  REQUIRE(projection.Set(osmscout::GeoCoord(40.4,49.9),
+                         osmscout::Magnification(osmscout::Magnification::magCity),
+                         96,
+                         400,
+                         400));
+
+  for (bool isIconReference : {true, false}) {
+    osmscout::FeatureValueBuffer buffer;
+
+    buffer.SetType(typeConfig->GetTypeInfo(isIconReference ? "place_city" : "place_town"));
+
+    auto                                iconStyle=styleConfig.GetNodeIconStyle(buffer,projection);
+    std::vector<osmscout::TextStyleRef> textStyles;
+
+    styleConfig.GetNodeTextStyles(buffer,projection,textStyles);
+
+    REQUIRE(iconStyle);
+    REQUIRE(textStyles.size()==1);
+    REQUIRE(iconStyle->IsRefCenter()==isIconReference);
+    REQUIRE(textStyles.front()->IsRefCenter()==!isIconReference);
+  }
 }
 
 TEST_CASE("StyleConfig enumerates patterns of a stylesheet", "[StyleConfig]")
