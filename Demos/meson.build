@@ -184,6 +184,17 @@ if buildClientQt
                                   link_with: [osmscout, osmscoutmap, osmscoutmapqt, osmscoutclientqt],
                                   install: true,
                                   install_dir: demoInstallDir)
+
+    if piperDep.found()
+      Piper = executable('Piper',
+                         ['src/Piper.cpp'],
+                         cpp_args: ['-fPIC'],
+                         include_directories: [osmscoutIncDir, osmscoutmapIncDir, osmscoutmapqtIncDir, osmscoutclientIncDir, osmscoutclientqtIncDir],
+                         dependencies: [jsonDep, mathDep, qtClientDep, piperDep],
+                         link_with: [osmscout, osmscoutmap, osmscoutmapqt, osmscoutclientqt],
+                         install: true,
+                         install_dir: demoInstallDir)
+    endif
 endif
 
 Routing = executable('Routing',

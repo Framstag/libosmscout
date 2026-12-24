@@ -207,6 +207,7 @@ namespace osmscout {
 
     this->path=path;
     this->basemap=basemap;
+    this->databaseCommonLanguage.clear();
 
     typeConfig=std::make_shared<TypeConfig>();
 

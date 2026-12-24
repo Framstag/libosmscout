@@ -20,7 +20,6 @@
 #include <osmscoutimport/GenRouteDat.h>
 
 #include <algorithm>
-#include <cstddef>
 #include <future>
 
 #include <osmscout/ObjectRef.h>
@@ -96,26 +95,22 @@ namespace osmscout {
   }
 
   /**
-   * The toll signal of a way, as the bit the object variant carries beside its grade.
+   * Whether using the way costs a toll.
    *
    * A type configuration that does not declare the Toll feature has no toll information — the feature
    * exists in the library but is not enabled (guidelines/FileFormatVersion.md, "A feature that exists but
    * is not enabled") — and its ways read as "no toll": the absence of the signal is never taken as a
    * statement about price.
    */
-  uint8_t RouteDataGenerator::TollBit(const Way& way) const
+  bool RouteDataGenerator::IsToll(const Way& way) const
   {
     if (tollReader==nullptr) {
-      return 0;
+      return false;
     }
 
     const TollFeatureValue *tollValue=tollReader->GetValue(way.GetFeatureValueBuffer());
 
-    if (tollValue!=nullptr && tollValue->IsToll()) {
-      return std::to_integer<uint8_t>(ObjectVariantData::TollBit);
-    }
-
-    return 0;
+    return tollValue!=nullptr && tollValue->IsToll();
   }
 
   uint8_t RouteDataGenerator::CopyFlags(const Area::Ring& ring) const
@@ -227,14 +222,16 @@ namespace osmscout {
   uint16_t RouteDataGenerator::RegisterOrUseObjectVariantData(std::map<ObjectVariantData,uint16_t>& routeDataMap,
                                                               const TypeInfoRef& type,
                                                               uint8_t maxSpeed,
-                                                              uint8_t grade)
+                                                              uint8_t grade,
+                                                              bool toll)
   {
-    ObjectVariantData routeData;
+    ObjectVariantData routeData{};
     uint16_t          objectVariantIndex;
 
     routeData.type=type;
     routeData.maxSpeed=maxSpeed;
     routeData.grade=grade;
+    routeData.toll=toll;
 
     const auto entry=routeDataMap.find(routeData);
 
@@ -1628,7 +1625,8 @@ namespace osmscout {
               uint16_t objectVariantIndex=RegisterOrUseObjectVariantData(routeDataMap,
                                                                          way->GetType(),
                                                                          GetMaxSpeed(*way),
-                                                                         GetGrade(*way) | TollBit(*way));
+                                                                         GetGrade(*way),
+                                                                         IsToll(*way));
 
               if (way->IsCircular()) {
                 // Circular way routing (similar to current area routing, but respecting isOneway())
@@ -1662,7 +1660,8 @@ namespace osmscout {
               uint16_t objectVariantIndex=RegisterOrUseObjectVariantData(routeDataMap,
                                                                          area->GetType(),
                                                                          0,
-                                                                         1);
+                                                                         1,
+                                                                         false);
 
               routeNode.AddObject(ref,
                                   objectVariantIndex);

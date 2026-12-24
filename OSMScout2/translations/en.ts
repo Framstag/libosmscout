@@ -367,182 +367,184 @@
 <context>
     <name>TTSMessageGeneratorQt</name>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="123"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="186"/>
         <source>GPS signal found</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="125"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="188"/>
         <source>GPS signal lost</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="128"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="191"/>
         <source>You have reached your destination</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="131"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="194"/>
         <source>Turn sharply left</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="133"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="196"/>
         <source>Turn left</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="135"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="198"/>
         <source>Continue straight ahead</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="137"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="200"/>
         <source>Turn right</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="139"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="202"/>
         <source>Turn sharply right</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="113"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="141"/>
         <source>Leave the motorway</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="90"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="110"/>
         <source>Leave the motorway at exit %1 towards %2</source>
         <extracomment>e.g. &quot;Leave the motorway at exit 42 towards Springfield&quot;</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="96"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="119"/>
         <source>Leave the motorway at exit %1</source>
         <extracomment>e.g. &quot;Leave the motorway at exit 42&quot;</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="101"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="126"/>
         <source>Leave the motorway towards %1</source>
         <extracomment>e.g. &quot;Leave the motorway towards Springfield&quot;</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="109"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="137"/>
         <source>Leave the motorway on the left</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="111"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="139"/>
         <source>Leave the motorway on the right</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="143"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="150"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="162"/>
         <source>Motorway change from %1 to %2</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="148"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="156"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="171"/>
         <source>Motorway change to %1</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="163"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="217"/>
         <source>Take the first exit</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="175"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="229"/>
         <source>Take the %n. exit</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="181"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="235"/>
         <source>At the roundabout, take the first exit</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="165"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="219"/>
         <source>Take the second exit</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="183"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="237"/>
         <source>At the roundabout, take the second exit</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="167"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="221"/>
         <source>Take the third exit</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="185"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="239"/>
         <source>At the roundabout, take the third exit</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="169"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="223"/>
         <source>Take the fourth exit</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="187"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="241"/>
         <source>At the roundabout, take the fourth exit</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="171"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="225"/>
         <source>Take the fifth exit</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="189"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="243"/>
         <source>At the roundabout, take the fifth exit</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="173"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="227"/>
         <source>Take the sixth exit</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="191"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="245"/>
         <source>At the roundabout, take the sixth exit</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="193"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="247"/>
         <source>At the roundabout, take the %n. exit</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="218"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="273"/>
         <source>meters</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="219"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="274"/>
         <source>yards</source>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="222"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="277"/>
         <source>After %1 %2</source>
         <extracomment>e.g. &quot;After 300 meters/yards&quot;</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="262"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="317"/>
         <source>%1, %2</source>
         <extracomment>combine distance and maneuver, e.g. &quot;After 300 meters, turn left&quot;</extracomment>
         <translation type="unfinished"></translation>
     </message>
     <message>
-        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="273"/>
+        <location filename="../../libosmscout-client-qt/src/osmscoutclientqt/TTSMessageGeneratorQt.cpp" line="329"/>
         <source>%1, then %2</source>
         <extracomment>%1 is the following maneuver, e.g. &quot;Turn left, then turn right&quot;.</extracomment>
         <translation type="unfinished"></translation>

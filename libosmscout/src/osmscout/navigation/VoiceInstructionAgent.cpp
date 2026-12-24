@@ -24,6 +24,7 @@
 #include <osmscout/log/Logger.h>
 #include <osmscout/util/Distance.h>
 #include <osmscout/util/Time.h>
+#include <osmscout/util/String.h>
 #include <osmscout/system/Compiler.h>
 #include <osmscout/OSMScoutTypes.h>
 
@@ -31,6 +32,8 @@
 #include <optional>
 #include <algorithm>
 #include <cstddef>
+#include <ranges>
+#include <vector>
 
 namespace osmscout {
 
@@ -40,19 +43,22 @@ private:
   Distance distanceFromStart;
   Distance stopAfter;
   Distance distance;
+  std::map<DatabaseId, std::string> databaseCommonLanguageMapping;
   std::optional<Distance> roundaboutEnter; //<! distance of roundabout enter before nextMessage
   RouteDescription::SuggestedLaneDescriptionRef suggestedLaneDescription;
   RouteDescription::LaneDescriptionRef laneDescription;
+  std::string databaseLanguage;
 
 public:
   VoiceMessageStruct nextMessage;
   VoiceMessageStruct thenMessage;
 
 public:
-  PostprocessorCallback(const Distance &distanceFromStart, const Distance &stopAfter):
+  PostprocessorCallback(const Distance &distanceFromStart, const Distance &stopAfter, const std::map<DatabaseId, std::string> &databaseCommonLanguageMapping):
       distanceFromStart{distanceFromStart},
       stopAfter{stopAfter},
-      distance{distanceFromStart}
+      distance{distanceFromStart},
+      databaseCommonLanguageMapping{databaseCommonLanguageMapping}
   {}
 
   ~PostprocessorCallback() override = default;
@@ -62,6 +68,13 @@ public:
     distance=node.GetDistance();
     suggestedLaneDescription=node.GetDescription<RouteDescription::SuggestedLaneDescription>();
     laneDescription=node.GetDescription<RouteDescription::LaneDescription>();
+
+    if (auto it=databaseCommonLanguageMapping.find(node.GetDatabaseId());
+        it!=databaseCommonLanguageMapping.end()) {
+      databaseLanguage=it->second;
+    } else {
+      databaseLanguage.clear();
+    }
   }
 
   void OnMotorwayLeave(VoiceMessageStruct::Type type,
@@ -77,17 +90,17 @@ public:
         exitRef = motorwayJunctionDescription->GetJunctionDescription()->GetRef();
     }
 
-    std::optional<std::string> destinationName;
+    std::optional<std::vector<std::string>> destinationNames;
     if (destinationDescription && !destinationDescription->GetDescription().empty()) {
-      destinationName = destinationDescription->GetDescription();
+      const auto nameList = SplitString(destinationDescription->GetDescription(), ";");
+      if (!nameList.empty()) {
+        destinationNames = std::vector(nameList.begin(), nameList.end());
+      }
     }
 
-    auto GetRefOrName = [](const RouteDescription::NameDescriptionRef& nameDescription) -> std::optional<std::string> {
+    auto GetName = [](const RouteDescription::NameDescriptionRef& nameDescription) -> std::optional<std::string> {
       if (!nameDescription) {
         return std::nullopt;
-      }
-      if (!nameDescription->GetRef().empty()) {
-        return nameDescription->GetRef();
       }
       if (!nameDescription->GetName().empty()) {
         return nameDescription->GetName();
@@ -95,12 +108,25 @@ public:
       return std::nullopt;
     };
 
-    auto ConstructMessage = [this, &type, &exitRef, &destinationName, &fromDescription, &toDescription, &GetRefOrName] {
+    auto GetRef = [](const RouteDescription::NameDescriptionRef& nameDescription) -> std::optional<std::string> {
+      if (!nameDescription) {
+        return std::nullopt;
+      }
+      if (!nameDescription->GetRef().empty()) {
+        return nameDescription->GetRef();
+      }
+      return std::nullopt;
+    };
+
+    auto ConstructMessage = [this, &type, &exitRef, &destinationNames, &fromDescription, &toDescription, &GetRef, &GetName] {
       VoiceMessageStruct message{type, distance};
       message.exitRef = std::move(exitRef);
-      message.destinationName = std::move(destinationName);
-      message.fromName = GetRefOrName(fromDescription);;
-      message.toName = GetRefOrName(toDescription);
+      message.destinationNames = std::move(destinationNames);
+      message.fromName = GetName(fromDescription);
+      message.fromRef = GetRef(fromDescription);
+      message.toName = GetName(toDescription);
+      message.toRef = GetRef(toDescription);
+      message.databaseLanguage = databaseLanguage.empty() ? std::nullopt : std::optional(databaseLanguage);
 
       if (suggestedLaneDescription && laneDescription) {
         message.laneSuggestion =  VoiceMessageStruct::LaneSuggestion(
@@ -405,6 +431,7 @@ std::list<NavigationMessageRef> VoiceInstructionAgent::Process(const NavigationM
     if (ttsMessageGenerator) {
       ttsMessageGenerator->SetVehicle(vehicle);
     }
+    databaseCommonLanguageMapping=routeUpdateMessage->routeDescription->GetDatabaseCommonLanguageMapping();
     return result;
   }
 
@@ -448,7 +475,7 @@ std::list<NavigationMessageRef> VoiceInstructionAgent::Process(const NavigationM
       assert(voiceType==NavigationVoiceType::TextToSpeech);
       if (auto ttsMessage=ttsMessageGenerator->GenerateMessage(Distance::Zero(), VoiceMessageStruct(VoiceMessageStruct::Type::GpsFound, Distance::Zero()),VoiceMessageStruct())) {
         result.push_back(std::make_shared<TTSVoiceInstructionMessage>(
-          positionMessage->timestamp, std::move(*ttsMessage)));
+          positionMessage->timestamp, std::move(*ttsMessage), std::nullopt));
       }
     }
     prevGpsSignal = gpsSignal;
@@ -462,7 +489,7 @@ std::list<NavigationMessageRef> VoiceInstructionAgent::Process(const NavigationM
       assert(voiceType==NavigationVoiceType::TextToSpeech);
       if (auto ttsMessage=ttsMessageGenerator->GenerateMessage(Distance::Zero(), VoiceMessageStruct(VoiceMessageStruct::Type::GpsLost, Distance::Zero()),VoiceMessageStruct())) {
         result.push_back(std::make_shared<TTSVoiceInstructionMessage>(
-          positionMessage->timestamp, std::move(*ttsMessage)));
+          positionMessage->timestamp, std::move(*ttsMessage), std::nullopt));
       }
     }
     prevGpsSignal = gpsSignal;
@@ -487,7 +514,7 @@ std::list<NavigationMessageRef> VoiceInstructionAgent::Process(const NavigationM
   auto coord = positionMessage->position.coord;
   // our current distance from route start
   Distance distanceFromStart = prevRouteNode->GetDistance() + GetEllipsoidalDistance(coord, prevRouteNode->GetLocation());
-  PostprocessorCallback callback(distanceFromStart, distanceFromStart + Kilometers(2));
+  PostprocessorCallback callback(distanceFromStart, distanceFromStart + Kilometers(2), databaseCommonLanguageMapping);
 
   // start postprocessor with the first node before us (positionMessage->position.routeNode is behind us)
   RouteDescription::NodeIterator nodeBefore=positionMessage->position.routeNode;
@@ -530,7 +557,7 @@ std::list<NavigationMessageRef> VoiceInstructionAgent::Process(const NavigationM
         assert(voiceType==NavigationVoiceType::TextToSpeech);
         if (auto ttsMessage=ttsMessageGenerator->GenerateMessage(distanceFromStart, callback.nextMessage, callback.thenMessage)) {
           result.push_back(std::make_shared<TTSVoiceInstructionMessage>(
-            positionMessage->timestamp, std::move(*ttsMessage)));
+            positionMessage->timestamp, std::move(*ttsMessage), callback.nextMessage.databaseLanguage));
         }
       }
       announcedTriggers = active;

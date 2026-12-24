@@ -453,6 +453,13 @@ namespace osmscout {
     return mapping;
   }
 
+  std::map<DatabaseId, std::string> SimpleRoutingService::GetDatabaseCommonLanguageMapping() const
+  {
+    std::map<DatabaseId, std::string> mapping;
+    mapping[0] = database->GetDatabaseCommonLanguage();
+    return mapping;
+  }
+
   void SimpleRoutingService::DumpStatistics()
   {
     if (database) {

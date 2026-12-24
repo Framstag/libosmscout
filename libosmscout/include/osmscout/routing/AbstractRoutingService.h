@@ -464,6 +464,14 @@ namespace osmscout {
      * @return
      */
     virtual std::map<DatabaseId, std::string> GetDatabaseMapping() const = 0;
+
+    /**
+     * Get current mapping of DatabaseId to the most prevalent language of the
+     * database. It is used for correct pronunciation of object names by TTS engines.
+     *
+     * @return
+     */
+    virtual std::map<DatabaseId, std::string> GetDatabaseCommonLanguageMapping() const = 0;
   };
 
 }

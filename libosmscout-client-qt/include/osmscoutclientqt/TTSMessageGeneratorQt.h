@@ -68,18 +68,21 @@ public:
 
   void SetVehicle(Vehicle vehicle) override;
 
-  std::optional<std::string> GenerateMessage(const Distance &distanceFromStart,
-                                             const VoiceMessageStruct &message,
-                                             const VoiceMessageStruct &then) override;
+  std::optional<TTSMessage> GenerateMessage(const Distance &distanceFromStart,
+                                            const VoiceMessageStruct &message,
+                                            const VoiceMessageStruct &then) override;
 
 private:
+  static std::optional<TTSMessage> SimpleTTSMessage(const QString &message);
+
   /**
    * Translate a source string using the dedicated translator, falling back
    * to the source text when no translation is available.
    */
   QString Translate(const char *sourceText) const;
 
-  QString LeaveMotorwayPhrase(const VoiceMessageStruct &message) const;
+  std::optional<TTSMessage> LeaveMotorwayPhrase(const VoiceMessageStruct &message) const;
+  std::optional<TTSMessage> MotorwayChangePhrase(const VoiceMessageStruct &message) const;
 
   /**
    * Build a translated phrase for a single maneuver. Returns an empty string
@@ -89,7 +92,7 @@ private:
    *        roundabout exit phrase is omitted (used when the roundabout is close
    *        or for a following "then" maneuver).
    */
-  QString Phrase(const VoiceMessageStruct &message, bool shortRoundaboutMessage) const;
+  std::optional<TTSMessage> Phrase(const VoiceMessageStruct &message, bool shortRoundaboutMessage) const;
 
   /**
    * Build the translated distance announcement (e.g. "After 300 meters") for

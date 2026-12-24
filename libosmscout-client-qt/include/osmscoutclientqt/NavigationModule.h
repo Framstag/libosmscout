@@ -89,6 +89,7 @@ signals:
   void initVoiceRequested(const Voice &voice);
   void prepareMessageRequested(QString message);
   void playMessageRequested(QString message);
+  void playMessageWithNamesRequested(QString message, QString languageOfNames, QStringList names);
 
 public slots:
   void setupRoute(QtRouteData route,

@@ -20,7 +20,12 @@
 #include <osmscoutclientqt/LookupModule.h>
 
 
+#include <algorithm>
+#include <cmath>
 #include <iostream>
+#include <limits>
+
+#include <QPolygonF>
 
 #include <osmscout/feature/AdminLevelFeature.h>
 
@@ -116,9 +121,14 @@ void LookupModule::addObjectInfo(QList<ObjectInfo> &objectList, // output
                                  const AreaRef &a,
                                  const std::map<ObjectFileRef,LocationDescriptionService::ReverseLookupResult> &reverseLookupMap,
                                  const DBInstanceRef &db,
-                                 std::map<osmscout::FileOffset,osmscout::AdminRegionRef> &regionMap)
+                                 std::map<osmscout::FileOffset,osmscout::AdminRegionRef> &regionMap,
+                                 const std::optional<std::vector<bool>> &selectedRings)
 {
-  for (const auto &ring:a->rings) {
+  for (size_t ringIdx=0; ringIdx<a->rings.size(); ringIdx++) {
+    if (selectedRings && !(*selectedRings)[ringIdx]) {
+      continue;
+    }
+    const auto &ring=a->rings[ringIdx];
     TypeInfoRef type=a->GetRingType(ring);
     if (type->GetIgnore()) {
       continue;
@@ -213,6 +223,67 @@ void LookupModule::requestObjects(const LocationEntry &entry, bool reverseLookup
   emit objectsLoaded(entry, objectList);
 }
 
+namespace {
+
+double DistanceToScreenSegment(const QPointF &p, const QPointF &a, const QPointF &b)
+{
+  QPointF ab=b-a;
+  double lengthSquare=ab.x()*ab.x()+ab.y()*ab.y();
+  double r=0.0;
+  if (lengthSquare>0.0) {
+    QPointF ap=p-a;
+    r=std::clamp((ap.x()*ab.x()+ap.y()*ab.y())/lengthSquare, 0.0, 1.0);
+  }
+  QPointF d=p-(a+ab*r);
+  return std::hypot(d.x(), d.y());
+}
+
+QPolygonF ToScreenPolygon(const osmscout::MercatorProjection &projection,
+                          const std::vector<osmscout::Point> &nodes)
+{
+  QPolygonF polygon;
+  polygon.reserve(static_cast<qsizetype>(nodes.size()));
+  for (const auto &node:nodes) {
+    osmscout::Vertex2D pos;
+    projection.GeoToPixel(node.GetCoord(), pos);
+    polygon << QPointF(pos.GetX(), pos.GetY());
+  }
+  return polygon;
+}
+
+// distance of the point to the polyline, or to the closed polygon outline
+double DistanceToScreenPath(const QPointF &p, const QPolygonF &path, bool closed)
+{
+  if (path.isEmpty()) {
+    return std::numeric_limits<double>::infinity();
+  }
+  double distance=std::hypot(p.x()-path[0].x(), p.y()-path[0].y());
+  for (qsizetype i=1; i<path.size(); i++) {
+    distance=std::min(distance, DistanceToScreenSegment(p, path[i-1], path[i]));
+  }
+  if (closed && path.size()>2) {
+    distance=std::min(distance, DistanceToScreenSegment(p, path.back(), path.front()));
+  }
+  return distance;
+}
+
+// Bounding box may be skipped, when it is farther from the point than tolerance.
+bool IsNearScreenBox(const osmscout::MercatorProjection &projection,
+                     const osmscout::GeoBox &bbox,
+                     const QPointF &p,
+                     double tolerance)
+{
+  osmscout::Vertex2D a;
+  osmscout::Vertex2D b;
+  projection.GeoToPixel(bbox.GetMinCoord(), a);
+  projection.GeoToPixel(bbox.GetMaxCoord(), b);
+  QRectF rect(QPointF(std::min(a.GetX(), b.GetX()), std::min(a.GetY(), b.GetY())),
+              QPointF(std::max(a.GetX(), b.GetX()), std::max(a.GetY(), b.GetY())));
+  return rect.adjusted(-tolerance, -tolerance, tolerance, tolerance).contains(p);
+}
+
+}
+
 void LookupModule::filterObjectInView(const osmscout::MapData &mapData,
                                       QList<ObjectInfo> &objectList)
 {
@@ -220,53 +291,76 @@ void LookupModule::filterObjectInView(const osmscout::MapData &mapData,
   projection.Set(view.coord, /* angle */ 0, view.magnification, view.dpi, view.width, view.height);
   projection.SetLinearInterpolationUsage(view.magnification.GetLevel() >= 10);
 
-  //std::cout << "object near " << this->screenX << " " << this->screenY << ":" << std::endl;
+  // filter rectangle is a square around the cursor
+  const QPointF cursor=filterRectangle.center();
+  const double tolerance=filterRectangle.width()/2;
 
   // TODO: add reverse lookup for objects on the view
   std::map<ObjectFileRef,LocationDescriptionService::ReverseLookupResult> reverseLookupMap;
   std::map<osmscout::FileOffset,osmscout::AdminRegionRef> regionMap;
   DBInstanceRef db;
 
-  //std::cout << "nodes: " << d.nodes.size() << std::endl;
   for (auto const &n:mapData.nodes){
     osmscout::Vertex2D screenPos;
     projection.GeoToPixel(n->GetCoords(),
                           screenPos);
-    if (filterRectangle.contains(screenPos.GetX(),screenPos.GetY())){
+    if (std::hypot(screenPos.GetX()-cursor.x(), screenPos.GetY()-cursor.y())<=tolerance){
       addObjectInfo(objectList, n, reverseLookupMap, db, regionMap);
     }
   }
 
-  //std::cout << "ways:  " << d.ways.size() << std::endl;
   for (auto const &w:mapData.ways){
-    // TODO: better detection
-    osmscout::GeoBox bbox=w->GetBoundingBox();
-    osmscout::Vertex2D minScreenPos;
-    osmscout::Vertex2D maxScreenPos;
-    projection.GeoToPixel(bbox.GetMinCoord(),
-                          minScreenPos);
-    projection.GeoToPixel(bbox.GetMaxCoord(),
-                          maxScreenPos);
-    if (filterRectangle.intersects(QRectF(QPointF(minScreenPos.GetX(),minScreenPos.GetY()),
-                                          QPointF(maxScreenPos.GetX(),maxScreenPos.GetY())))){
+    if (!IsNearScreenBox(projection, w->GetBoundingBox(), cursor, tolerance)) {
+      continue;
+    }
+    if (DistanceToScreenPath(cursor, ToScreenPolygon(projection, w->nodes), /* closed */ false)<=tolerance){
       addObjectInfo(objectList, w, reverseLookupMap, db, regionMap);
     }
   }
 
-  //std::cout << "areas: " << d.areas.size() << std::endl;
   for (auto const &a:mapData.areas){
-    // TODO: better detection
-    osmscout::GeoBox bbox=a->GetBoundingBox();
-    osmscout::Vertex2D minScreenPos;
-    osmscout::Vertex2D maxScreenPos;
-    projection.GeoToPixel(bbox.GetMinCoord(),
-                          minScreenPos);
-    projection.GeoToPixel(bbox.GetMaxCoord(),
-                          maxScreenPos);
-    if (filterRectangle.intersects(QRectF(QPointF(minScreenPos.GetX(),minScreenPos.GetY()),
-                                          QPointF(maxScreenPos.GetY(),maxScreenPos.GetY())))){
-      addObjectInfo(objectList, a, reverseLookupMap, db, regionMap);
+    if (!IsNearScreenBox(projection, a->GetBoundingBox(), cursor, tolerance)) {
+      continue;
     }
+
+    std::vector<QPolygonF> polygons;
+    polygons.reserve(a->rings.size());
+    for (const auto &ring:a->rings) {
+      polygons.push_back(ToScreenPolygon(projection, ring.nodes));
+    }
+
+    std::vector<bool> selectedRings(a->rings.size(), false);
+    bool anyRingSelected=false;
+    for (size_t i=0; i<a->rings.size(); i++) {
+      const auto &ring=a->rings[i];
+      if (ring.IsMaster() || polygons[i].isEmpty()) {
+        continue;
+      }
+
+      if (DistanceToScreenPath(cursor, polygons[i], /* closed */ true)<=tolerance) {
+        selectedRings[i]=true;
+      } else if (polygons[i].containsPoint(cursor, Qt::OddEvenFill)) {
+        // the ring covers the cursor unless it is clipped by some of its direct inner rings
+        bool clipped=false;
+        a->VisitClippingRings(i, [&](size_t j, const osmscout::Area::Ring&, const osmscout::TypeInfoRef&) {
+          clipped=clipped || polygons[j].containsPoint(cursor, Qt::OddEvenFill);
+          return false;
+        });
+        selectedRings[i]=!clipped;
+      }
+      anyRingSelected=anyRingSelected || selectedRings[i];
+    }
+
+    if (!anyRingSelected) {
+      continue;
+    }
+    // master ring carries type of the whole (multipolygon) object
+    for (size_t i=0; i<a->rings.size(); i++) {
+      if (a->rings[i].IsMaster()) {
+        selectedRings[i]=true;
+      }
+    }
+    addObjectInfo(objectList, a, reverseLookupMap, db, regionMap, selectedRings);
   }
 }
 

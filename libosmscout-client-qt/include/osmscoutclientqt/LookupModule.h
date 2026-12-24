@@ -21,6 +21,8 @@
  */
 
 #include <iostream>
+#include <optional>
+#include <vector>
 
 #include <QObject>
 #include <QThread>
@@ -259,7 +261,8 @@ private:
                      const AreaRef &area,
                      const std::map<ObjectFileRef,LocationDescriptionService::ReverseLookupResult> &reverseLookupMap,
                      const DBInstanceRef &db,
-                     std::map<osmscout::FileOffset,osmscout::AdminRegionRef> &regionMap);
+                     std::map<osmscout::FileOffset,osmscout::AdminRegionRef> &regionMap,
+                     const std::optional<std::vector<bool>> &selectedRings=std::nullopt); // when set, only rings with true flag are added
 
   static AdminRegionInfoRef buildAdminRegionInfo(const DBInstanceRef &db,const osmscout::AdminRegionRef &region);
 
