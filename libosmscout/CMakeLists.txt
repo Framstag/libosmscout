@@ -1,6 +1,3 @@
-# Uncomment to force marisa lib
-#set(MARISA_FOUND 1)
-
 set(HEADER_FILES_ROOT
         include/osmscout/Area.h
         include/osmscout/GeoCoord.h

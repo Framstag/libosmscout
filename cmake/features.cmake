@@ -155,9 +155,7 @@ endmacro()
 
 find_package(Catch2 3)
 
-if(NOT IOS)
-  find_package(Marisa)
-endif()
+find_package(Marisa)
 set(HAVE_LIB_MARISA ${MARISA_FOUND})
 set(OSMSCOUT_HAVE_LIB_MARISA ${HAVE_LIB_MARISA})
 set(OSMSCOUT_IMPORT_HAVE_LIB_MARISA ${MARISA_FOUND})
