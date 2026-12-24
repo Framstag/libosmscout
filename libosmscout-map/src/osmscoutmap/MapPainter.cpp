@@ -503,6 +503,7 @@ constexpr bool debugGroundTiles = false;
 
         data.type=LabelData::Type::Symbol;
         data.position=iconStyle->GetPosition();
+        data.refCenter=iconStyle->IsRefCenter();
         data.iconStyle=iconStyle;
         data.priority=iconStyle->GetPriority();
 
@@ -520,6 +521,7 @@ constexpr bool debugGroundTiles = false;
 
         data.type=LabelData::Type::Icon;
         data.position=iconStyle->GetPosition();
+        data.refCenter=iconStyle->IsRefCenter();
         data.priority=iconStyle->GetPriority();
         data.iconStyle=iconStyle;
         data.iconWidth=iconStyle->GetWidth();
@@ -532,6 +534,7 @@ constexpr bool debugGroundTiles = false;
 
         data.type=LabelData::Type::Symbol;
         data.position=iconStyle->GetPosition();
+        data.refCenter=iconStyle->IsRefCenter();
         data.iconStyle=iconStyle;
         data.priority=iconStyle->GetPriority();
 
@@ -590,6 +593,7 @@ constexpr bool debugGroundTiles = false;
       }
 
       data.position=textStyle->GetPosition();
+      data.refCenter=textStyle->IsRefCenter();
       data.text=label;
       data.style=textStyle;
 

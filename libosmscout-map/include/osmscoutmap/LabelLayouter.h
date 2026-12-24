@@ -20,6 +20,7 @@
   Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA 02111-1307  USA
 */
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -73,6 +74,7 @@ constexpr bool debugLabelLayouter = false;
     Type              type{Type::Text};
     size_t            priority{0}; //!< Priority of the entry (from stylesheet)
     size_t            position{0}; //!< Relative position of the label
+    bool              refCenter{false}; //!< Center this element on the label point, instead of the first one
 
     double            alpha{1.0};   //!< Alpha value of the label; 0.0 = fully transparent, 1.0 = solid
     double            fontSize{0};  //!< Font size to be used
@@ -984,6 +986,38 @@ constexpr bool debugLabelLayouter = false;
       instance.elements.push_back(element);
     }
 
+    /**
+     * The elements of a label are stacked from the first one, which is centered on the label point.
+     * If the style sheet asks for another element to be the center, move the whole stack so that
+     * this element is the one on the point. The first element wins, if there are several of them.
+     *
+     * The stack does not leave the reach of the label (see LabelReach()): the point stays inside of
+     * it, and the reach is at least the sum of the heights of all elements.
+     */
+    void CenterReferenceElement(const Vertex2D& point,
+                                LabelInstanceType& instance) const
+    {
+      auto reference=std::find_if(instance.elements.begin(),
+                                  instance.elements.end(),
+                                  [](const auto& element) {
+                                    return element.labelData.refCenter;
+                                  });
+
+      if (reference==instance.elements.begin() ||
+          reference==instance.elements.end()) {
+        return;
+      }
+
+      double height=reference->labelData.type==LabelData::Type::Text ?
+                    reference->label->height :
+                    reference->labelData.iconHeight;
+      double offset=point.GetY()-(reference->y+height/2);
+
+      for (auto& element : instance.elements) {
+        element.y+=offset;
+      }
+    }
+
     void RegisterLabel(const Projection& projection,
                        const MapParameter& parameter,
                        bool basemap,
@@ -1058,6 +1092,9 @@ constexpr bool debugLabelLayouter = false;
                      d,
                      objectWidth);
       }
+
+      CenterReferenceElement(point,
+                             instance);
 
       AssertElementsInsideReach(projection,
                                 parameter,

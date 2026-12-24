@@ -520,7 +520,8 @@ namespace osmscout {
       attrEmphasizeColor,
       attrStyle,
       attrScaleAndFadeMag,
-      attrAutoSize
+      attrAutoSize,
+      attrRefCenter
     };
 
   private:
@@ -532,6 +533,7 @@ namespace osmscout {
     Style            style;           //!< Style of the text
     Magnification    scaleAndFadeMag; //!< Automatic pseudo-autoSize scaling for nodes
     bool             autoSize;        //!< Calculate the size of the label base don the height of the area
+    bool             refCenter;       //!< Center this label on the position of the object, instead of the first one. Default: false
 
   public:
     TextStyle();
@@ -554,6 +556,7 @@ namespace osmscout {
     TextStyle& SetStyle(Style style);
     TextStyle& SetScaleAndFadeMag(const Magnification& mag);
     TextStyle& SetAutoSize(bool autoSize);
+    TextStyle& SetRefCenter(bool refCenter);
 
     bool IsVisible() const override
     {
@@ -605,6 +608,11 @@ namespace osmscout {
     bool GetAutoSize() const
     {
       return autoSize;
+    }
+
+    bool IsRefCenter() const
+    {
+      return refCenter;
     }
 
     static StyleDescriptorRef GetDescriptor();
@@ -905,7 +913,8 @@ namespace osmscout {
       attrIconName,
       attrPosition,
       attrPriority,
-      attrOverlay
+      attrOverlay,
+      attrRefCenter
     };
 
   private:
@@ -917,6 +926,7 @@ namespace osmscout {
     size_t       position; //!< Relative vertical position of the label
     size_t       priority; //!< Rendering priority
     bool         overlay;  //!< Render in any case, do not clip if it overlaps with something else. Default: false
+    bool         refCenter; //!< Center this icon on the position of the object, instead of the first element. Default: false
 
   public:
     IconStyle();
@@ -934,6 +944,7 @@ namespace osmscout {
     IconStyle& SetPosition(size_t position);
     IconStyle& SetPriority(size_t priority);
     IconStyle& SetOverlay(bool overlay);
+    IconStyle& SetRefCenter(bool refCenter);
 
     size_t GetPriority() const
     {
@@ -979,6 +990,11 @@ namespace osmscout {
     bool IsOverlay() const
     {
       return overlay;
+    }
+
+    bool IsRefCenter() const
+    {
+      return refCenter;
     }
 
     static StyleDescriptorRef GetDescriptor();
