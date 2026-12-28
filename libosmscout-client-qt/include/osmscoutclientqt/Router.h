@@ -124,6 +124,18 @@ public slots:
                       int requestId,
                       osmscout::BreakerRef breaker,
                       std::optional<osmscout::Bearing> bearing);
+
+  /**
+   * Route computation with intermediate waypoints (extra stops), in the given order.
+   * The same progress/completion signals are used as for onRouteRequest.
+   */
+  void onRouteRequestWithWaypoints(LocationEntryRef start,
+                                   LocationEntryRef target,
+                                   QList<LocationEntryRef> waypoints,
+                                   QmlRoutingProfileRef profile,
+                                   int requestId,
+                                   osmscout::BreakerRef breaker,
+                                   std::optional<osmscout::Bearing> bearing);
 signals:
   void routeComputed(QtRouteData route,
                      int requestId);
@@ -143,10 +155,16 @@ private:
    *
    * @param routingService
    * @param location
-   * @return possible routable node. When no routable node node is found, nullopt is returned.
+   * @param endpoint The end of the route the location is resolved for: Start or Target for a
+   *                 route end, Unspecified for a waypoint. It is passed to the
+   *                 closest-routable-node fallback, where a position on a direction-restricted
+   *                 way may be routable as one end but not the other. It has no effect when
+   *                 the location resolves through its database references.
+   * @return possible routable node. When no routable node is found, nullopt is returned.
    */
   std::optional<RoutePosition> LocationToRoutePosition(osmscout::MultiDBRoutingServiceRef &routingService,
-                                                       const LocationEntryRef &location);
+                                                       const LocationEntryRef &location,
+                                                       osmscout::RouteEndpoint endpoint);
 
   /**
    * Synchronous method for routing. Emits multiple routingProgress followed by one of:
@@ -154,29 +172,37 @@ private:
    *
    * @param routingService
    * @param start
+   * @param waypoints intermediate stops, in order
    * @param target
    * @param requestId
    * @param breaker
    */
   void ProcessRouteRequest(osmscout::MultiDBRoutingServiceRef &routingService,
                            const LocationEntryRef &start,
+                           const QList<LocationEntryRef> &waypoints,
                            const LocationEntryRef &target,
                            int requestId,
                            const osmscout::BreakerRef &breaker,
                            const std::optional<osmscout::Bearing> &bearing);
 
-  bool CalculateRoute(osmscout::MultiDBRoutingServiceRef &routingService,
-                      const osmscout::RoutePosition& start,
-                      const osmscout::RoutePosition& target,
-                      const std::optional<osmscout::Bearing> &bearing,
-                      osmscout::RouteData& route,
-                      int requestId,
-                      const osmscout::BreakerRef &breaker);
+  osmscout::RoutingResult CalculateRoute(osmscout::MultiDBRoutingServiceRef &routingService,
+                                         const osmscout::RoutePosition& start,
+                                         const osmscout::RoutePosition& target,
+                                         const std::optional<osmscout::Bearing> &bearing,
+                                         int requestId,
+                                         const osmscout::BreakerRef &breaker);
+
+  osmscout::RoutingResult CalculateRoute(osmscout::MultiDBRoutingServiceRef &routingService,
+                                         const std::vector<osmscout::RoutePosition>& positions,
+                                         const std::optional<osmscout::Bearing> &bearing,
+                                         int requestId,
+                                         const osmscout::BreakerRef &breaker);
 
   RouteDescriptionResult TransformRouteDataToRouteDescription(osmscout::MultiDBRoutingServiceRef &routingService,
                                                               const osmscout::RouteData& data,
                                                               const std::string& start,
-                                                              const std::string& target);
+                                                              const std::string& target,
+                                                              const std::vector<int>& sectionLengths);
 
   osmscout::MultiDBRoutingServiceRef MakeRoutingService(const std::list<DBInstanceRef>& databases,
                                                         const QmlRoutingProfileRef &profile);

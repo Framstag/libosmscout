@@ -35,6 +35,7 @@
 
 #include <QObject>
 #include <QAbstractListModel>
+#include <QVariant>
 
 #include <map>
 
@@ -60,6 +61,14 @@ signals:
                     int requestId,
                     osmscout::BreakerRef breaker,
                     std::optional<osmscout::Bearing> bearing);
+
+  void routeRequestWithWaypoints(LocationEntryRef start,
+                                 LocationEntryRef target,
+                                 QList<LocationEntryRef> waypoints,
+                                 QmlRoutingProfileRef profile,
+                                 int requestId,
+                                 osmscout::BreakerRef breaker,
+                                 std::optional<osmscout::Bearing> bearing);
 
   void computingChanged();
 
@@ -93,6 +102,34 @@ public slots:
                          QmlRoutingProfile *routingProfile,
                          double vehicleBearing = -1);
 
+  /** Compute new route through intermediate stops.
+   *
+   * @param start
+   * @param target
+   * @param vehicleStr predefined vehicle string. It may be car|bicycle|foot
+   * @param vehicleBearing in radians, when negative, it is not taken into account
+   * @param waypoints intermediate LocationEntry stops, in order
+   */
+  void setStartAndTarget(LocationEntry* start,
+                         LocationEntry* target,
+                         QString vehicleStr,
+                         double vehicleBearing,
+                         const QVariantList& waypoints);
+
+  /** Compute new route through intermediate stops.
+   *
+   * @param start
+   * @param target
+   * @param routingProfile profile of the routing
+   * @param vehicleBearing in radians, when negative, it is not taken into account
+   * @param waypoints intermediate LocationEntry stops, in order
+   */
+  void setStartAndTarget(LocationEntry* start,
+                         LocationEntry* target,
+                         QmlRoutingProfile *routingProfile,
+                         double vehicleBearing,
+                         const QVariantList& waypoints);
+
   void clear();
 
   void cancel();
@@ -105,6 +142,13 @@ public slots:
 
   void onRoutingProgress(int percent,
                          int requestId);
+
+private:
+  void startRouting(LocationEntry* start,
+                    LocationEntry* target,
+                    QmlRoutingProfile *routingProfile,
+                    double vehicleBearing,
+                    const QVariantList& waypoints);
 
 private:
   Router                *router;

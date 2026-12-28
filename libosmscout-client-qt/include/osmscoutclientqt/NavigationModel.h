@@ -29,6 +29,7 @@
 #include <QAbstractListModel>
 #include <QDateTime>
 #include <QObject>
+#include <QVariant>
 
 #include <optional>
 
@@ -55,6 +56,10 @@ class OSMSCOUT_CLIENT_QT_API NavigationModel : public QAbstractListModel
   Q_PROPERTY(QDateTime arrivalEstimate READ getArrivalEstimate    NOTIFY arrivalUpdate)
   Q_PROPERTY(double remainingDistance  READ getRemainingDistance  NOTIFY arrivalUpdate)
 
+  /** Stops of the current route that have not been visited yet, in route order. */
+  Q_PROPERTY(int remainingWaypointCount READ getRemainingWaypointCount NOTIFY waypointsChanged)
+  Q_PROPERTY(QVariantList remainingWaypoints READ getRemainingWaypoints NOTIFY waypointsChanged)
+
   // km/h, <0 when unknown
   Q_PROPERTY(double currentSpeed    READ getCurrentSpeed    NOTIFY currentSpeedUpdate)
   // km/h <0 when unknown
@@ -73,6 +78,11 @@ signals:
   void arrivalUpdate();
   void routeAheadChanged();
 
+  void waypointsChanged();
+
+  /** An intermediate stop has been visited. @param remainingCount stops left after it. */
+  void waypointReached(QString label, double lat, double lon, int remainingCount);
+
   void vehiclePositionChanged();
 
   void routeChanged(QtRouteData route,
@@ -90,7 +100,8 @@ signals:
   void rerouteRequest(double fromLat, double fromLon,
                       const QString bearing,
                       double bearingAngle,
-                      double toLat, double toLon);
+                      double toLat, double toLon,
+                      QVariantList waypoints);
 
   void targetReached(QString targetBearing, double targetDistance);
 
@@ -120,6 +131,13 @@ public slots:
   void onRerouteRequest(const GeoCoord from,
                         const std::optional<osmscout::Bearing> initialBearing,
                         const GeoCoord to);
+
+  void onRerouteRequestWithWaypoints(const GeoCoord from,
+                                     const std::optional<osmscout::Bearing> initialBearing,
+                                     const GeoCoord to,
+                                     const QList<osmscout::GeoCoord> remainingWaypoints);
+
+  void onWaypointReached(const GeoCoord coord, int index);
 
   void onArrivalEstimate(QDateTime arrivalEstimate, osmscout::Distance remainingDistance);
 
@@ -234,8 +252,15 @@ public:
   }
 
 private:
+  QVariantList getRemainingWaypoints() const;
+  int getRemainingWaypointCount() const;
+
+private:
   NavigationModule* navigationModule;
   QtRouteData       route;
+
+  // Live copy: entries are removed as they are visited. The route keeps the full list.
+  QList<QtRouteData::Waypoint> remainingWaypoints;
 
   Vehicle vehicle;
   PositionAgent::PositionState vehicleState{PositionAgent::Uninitialised};

@@ -6899,6 +6899,7 @@ static naviveylin::RouteFailureCause RouteFailureCauseOf(const osmscout::Routing
     case osmscout::RoutingError::DataFailure:
       return naviveylin::RouteFailureCause::DataFailure;
     case osmscout::RoutingError::Aborted:
+    case osmscout::RoutingError::NoViaNode:
     case osmscout::RoutingError::None:
       break;
   }

@@ -21,7 +21,53 @@
 #include <osmscoutclientqt/RoutingModel.h>
 #include <osmscoutclientqt/OSMScoutQt.h>
 
+#include <QJSValue>
+
 namespace osmscout {
+
+namespace {
+
+  /**
+   * Convert QML waypoint values (LocationEntry objects, possibly wrapped in a QJSValue,
+   * or plain {label, lat, lon} maps) into parentless copies, as the start and target are.
+   * Returns false if a value cannot be interpreted as a waypoint.
+   */
+  bool WaypointRefsFromVariants(const QVariantList &variants,
+                                QList<LocationEntryRef> &waypoints)
+  {
+    for (const QVariant &value : variants) {
+      QObject *object=nullptr;
+
+      if (value.canConvert<QJSValue>()) {
+        object=value.value<QJSValue>().toQObject();
+      }
+      if (object==nullptr && value.canConvert<QObject*>()) {
+        object=value.value<QObject*>();
+      }
+
+      LocationEntryRef waypoint;
+
+      if (auto *entry=qobject_cast<LocationEntry*>(object); entry!=nullptr) {
+        waypoint=std::make_shared<LocationEntry>(*entry);
+      } else if (value.canConvert<QVariantMap>()) {
+        QVariantMap map=value.toMap();
+        if (!map.contains("lat") || !map.contains("lon")) {
+          return false;
+        }
+        waypoint=std::make_shared<LocationEntry>(
+          map.value("label").toString(),
+          GeoCoord(map.value("lat").toDouble(),map.value("lon").toDouble()));
+      } else {
+        return false;
+      }
+
+      waypoint->setParent(Q_NULLPTR);
+      waypoints.append(waypoint);
+    }
+
+    return true;
+  }
+}
 
 RoutingListModel::RoutingListModel(QObject* parent)
 : QAbstractListModel(parent), requestId(0)
@@ -30,6 +76,10 @@ RoutingListModel::RoutingListModel(QObject* parent)
 
   connect(this, &RoutingListModel::routeRequest,
           router, &Router::onRouteRequest,
+          Qt::QueuedConnection);
+
+  connect(this, &RoutingListModel::routeRequestWithWaypoints,
+          router, &Router::onRouteRequestWithWaypoints,
           Qt::QueuedConnection);
 
   connect(router, &Router::routeComputed,
@@ -71,6 +121,40 @@ void RoutingListModel::setStartAndTarget(LocationEntry* start,
                                          QmlRoutingProfile *routingProfile,
                                          double vehicleBearing)
 {
+  startRouting(start, target, routingProfile, vehicleBearing, QVariantList());
+}
+
+void RoutingListModel::setStartAndTarget(LocationEntry* start,
+                                         LocationEntry* target,
+                                         QString vehicleStr,
+                                         double vehicleBearing,
+                                         const QVariantList& waypoints)
+{
+  osmscout::Vehicle vehicle=osmscout::Vehicle::vehicleCar;
+  if (vehicleStr=="bicycle"){
+    vehicle=osmscout::Vehicle::vehicleBicycle;
+  } else if (vehicleStr=="foot"){
+    vehicle=osmscout::Vehicle::vehicleFoot;
+  }
+  QmlRoutingProfile profile(vehicle);
+  setStartAndTarget(start, target, &profile, vehicleBearing, waypoints);
+}
+
+void RoutingListModel::setStartAndTarget(LocationEntry* start,
+                                         LocationEntry* target,
+                                         QmlRoutingProfile *routingProfile,
+                                         double vehicleBearing,
+                                         const QVariantList& waypoints)
+{
+  startRouting(start, target, routingProfile, vehicleBearing, waypoints);
+}
+
+void RoutingListModel::startRouting(LocationEntry* start,
+                                    LocationEntry* target,
+                                    QmlRoutingProfile *routingProfile,
+                                    double vehicleBearing,
+                                    const QVariantList& waypoints)
+{
   cancel(); // cancel current computation
   clear(); // clear model
 
@@ -87,6 +171,16 @@ void RoutingListModel::setStartAndTarget(LocationEntry* start,
     return;
   }
 
+  QList<LocationEntryRef> waypointRefs;
+
+  if (!WaypointRefsFromVariants(waypoints, waypointRefs)) {
+    qWarning() << "Invalid waypoint, expected LocationEntry";
+    computing=false;
+    emit computingChanged();
+    emit routeFailed("Invalid waypoint, expected LocationEntry");
+    return;
+  }
+
   computing=true;
   breaker=std::make_shared<osmscout::ThreadedBreaker>();
   emit computingChanged();
@@ -99,8 +193,15 @@ void RoutingListModel::setStartAndTarget(LocationEntry* start,
   QmlRoutingProfileRef profileRef=std::make_shared<QmlRoutingProfile>(*routingProfile);
   profileRef->setParent(Q_NULLPTR);
 
-  emit routeRequest(startRef,targetRef,profileRef,++requestId,breaker,
-                    (vehicleBearing < 0 ? std::nullopt : std::make_optional<Bearing>(Bearing::Radians(vehicleBearing))));
+  std::optional<Bearing> bearing=vehicleBearing < 0
+    ? std::nullopt
+    : std::make_optional<Bearing>(Bearing::Radians(vehicleBearing));
+
+  if (waypointRefs.isEmpty()) {
+    emit routeRequest(startRef,targetRef,profileRef,++requestId,breaker,bearing);
+  } else {
+    emit routeRequestWithWaypoints(startRef,targetRef,waypointRefs,profileRef,++requestId,breaker,bearing);
+  }
 }
 
 void RoutingListModel::onRouteComputed(QtRouteData route,

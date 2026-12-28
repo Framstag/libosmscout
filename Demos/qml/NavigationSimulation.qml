@@ -49,12 +49,12 @@ Window {
         id: navigationModel
         route: routingModel.route
 
-        onRerouteRequest: {
+        onRerouteRequest: function(fromLat, fromLon, bearing, bearingAngle, toLat, toLon, waypoints) {
             if (routingModel.ready){
                 var startLoc = routingModel.locationEntryFromPosition(fromLat, fromLon);
                 var destinationLoc = routingModel.locationEntryFromPosition(simulator.endLat, simulator.endLon);
                 console.log("We leave route, reroute from " + Utils.locationStr(startLoc) + " -> " + Utils.locationStr(destinationLoc) + ", bearing: " + bearingAngle);
-                routingModel.setStartAndTarget(startLoc, destinationLoc, routeVehicle, bearingAngle);
+                routingModel.setStartAndTarget(startLoc, destinationLoc, routeVehicle, bearingAngle, waypoints);
             }
         }
         onPositionEstimate: {

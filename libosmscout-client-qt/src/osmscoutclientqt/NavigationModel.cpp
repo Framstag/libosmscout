@@ -21,6 +21,8 @@
 #include <osmscout/GeoCoord.h>
 #include <osmscoutclientqt/OSMScoutQt.h>
 
+#include <QQmlEngine>
+
 namespace osmscout {
 
 NavigationModel::NavigationModel():
@@ -47,8 +49,11 @@ NavigationModel::NavigationModel():
   connect(navigationModule, &NavigationModule::targetReached,
           this, &NavigationModel::onTargetReached,
           Qt::QueuedConnection);
-  connect(navigationModule, &NavigationModule::rerouteRequest,
-          this, &NavigationModel::onRerouteRequest,
+  connect(navigationModule, &NavigationModule::rerouteRequestWithWaypoints,
+          this, &NavigationModel::onRerouteRequestWithWaypoints,
+          Qt::QueuedConnection);
+  connect(navigationModule, &NavigationModule::waypointReached,
+          this, &NavigationModel::onWaypointReached,
           Qt::QueuedConnection);
   connect(navigationModule, &NavigationModule::arrivalEstimate,
           this, &NavigationModel::onArrivalEstimate,
@@ -190,7 +195,96 @@ void NavigationModel::onRerouteRequest(const GeoCoord from,
   emit rerouteRequest(from.GetLat(), from.GetLon(),
                       initialBearing ? QString::fromStdString(initialBearing->LongDisplayString()) : "",
                       initialBearing ? initialBearing->AsRadians() : -1,
-                      to.GetLat(), to.GetLon());
+                      to.GetLat(), to.GetLon(),
+                      getRemainingWaypoints());
+}
+
+void NavigationModel::onRerouteRequestWithWaypoints(const GeoCoord from,
+                                                    const std::optional<Bearing> initialBearing,
+                                                    const GeoCoord to,
+                                                    const QList<GeoCoord> remainingWaypoints)
+{
+  QVariantList waypoints;
+
+  for (const GeoCoord &coord : remainingWaypoints) {
+    const QtRouteData::Waypoint *match=nullptr;
+
+    for (const auto &waypoint : this->remainingWaypoints) {
+      if (waypoint.coord==coord) {
+        match=&waypoint;
+        break;
+      }
+    }
+
+    QObject *entry=match!=nullptr
+                   ? match->createLocationEntry()
+                   : new LocationEntry(QString(),coord);
+    entry->setParent(Q_NULLPTR);
+    if (qmlEngine(this)!=nullptr) {
+      QQmlEngine::setObjectOwnership(entry,QQmlEngine::JavaScriptOwnership);
+    }
+
+    waypoints.append(QVariant::fromValue(entry));
+  }
+
+  emit rerouteRequest(from.GetLat(), from.GetLon(),
+                      initialBearing ? QString::fromStdString(initialBearing->LongDisplayString()) : "",
+                      initialBearing ? initialBearing->AsRadians() : -1,
+                      to.GetLat(), to.GetLon(),
+                      waypoints);
+}
+
+void NavigationModel::onWaypointReached(const GeoCoord coord, int index)
+{
+  int removeIndex=-1;
+
+  if (index>=0 &&
+      index<remainingWaypoints.size() &&
+      remainingWaypoints.at(index).coord==coord) {
+    removeIndex=index;
+  } else {
+    for (int i=0; i<remainingWaypoints.size(); i++) {
+      if (remainingWaypoints.at(i).coord==coord) {
+        removeIndex=i;
+        break;
+      }
+    }
+  }
+
+  if (removeIndex<0) {
+    // Stale event for a route that is no longer current.
+    return;
+  }
+
+  QtRouteData::Waypoint waypoint=remainingWaypoints.takeAt(removeIndex);
+
+  emit waypointReached(waypoint.label,
+                       waypoint.originalCoord.GetLat(),
+                       waypoint.originalCoord.GetLon(),
+                       static_cast<int>(remainingWaypoints.size()));
+  emit waypointsChanged();
+}
+
+QVariantList NavigationModel::getRemainingWaypoints() const
+{
+  QVariantList waypoints;
+
+  for (const auto &waypoint : remainingWaypoints) {
+    QObject *entry=waypoint.createLocationEntry();
+    entry->setParent(Q_NULLPTR);
+    if (qmlEngine(this)!=nullptr) {
+      QQmlEngine::setObjectOwnership(entry,QQmlEngine::JavaScriptOwnership);
+    }
+
+    waypoints.append(QVariant::fromValue(entry));
+  }
+
+  return waypoints;
+}
+
+int NavigationModel::getRemainingWaypointCount() const
+{
+  return static_cast<int>(remainingWaypoints.size());
 }
 
 void NavigationModel::onArrivalEstimate(QDateTime arrivalEstimate, osmscout::Distance remainingDistance)
@@ -249,8 +343,14 @@ void NavigationModel::setRoute(QObject *o)
   arrivalEstimate=QDateTime();
   remainingDistance=std::nullopt;
   lane=LaneAgent::Lane();
+  if (route) {
+    remainingWaypoints=route.waypoints();
+  } else {
+    remainingWaypoints.clear();
+  }
   endResetModel();
 
+  emit waypointsChanged();
   emit arrivalUpdate();
   emit routeChanged(this->route, vehicle);
   emit vehiclePositionChanged();

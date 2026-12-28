@@ -20,6 +20,8 @@
 #include <cstdio>
 #include <string>
 #include <filesystem>
+#include <iterator>
+#include <vector>
 
 #include <osmscout/routing/RoutePostprocessor.h>
 #include <osmscout/log/Logger.h>
@@ -1551,4 +1553,84 @@ TEST_CASE("Suggest through lanes at a virtual junction where a new lane appears"
   REQUIRE(suggestedLanes->GetFrom() == 0);
   REQUIRE(suggestedLanes->GetTo() == 1);
   REQUIRE(suggestedLanes->GetTurn() == LaneTurn::Through);
+}
+
+/*
+ * The navigation engine identifies waypoints from these markers: the node that starts section 1
+ * is the route start, the nodes that start sections 2..N+1 are the waypoints (0-based index
+ * sectionNumber-2), and the final target carries no marker. The Qt router also derives the
+ * waypoint node index from the cumulative section lengths. Both depend on this placement.
+ */
+TEST_CASE("Sections postprocessor marks the start and the waypoint nodes")
+{
+  MockDatabaseBuilder databaseBuilder;
+  MockContext         context(databaseBuilder.Build());
+
+  SECTION("one waypoint")
+  {
+    RouteDescription description;
+    for (size_t i = 0; i < 5; i++) {
+      description.AddNode(0, i, {}, ObjectFileRef(), 0);
+    }
+
+    RoutePostprocessor::SectionsPostprocessor processor(std::vector<int>{2, 3});
+    REQUIRE(processor.Process(context, description));
+
+    auto node = description.Nodes().begin();
+
+    REQUIRE(node->GetDescription<RouteDescription::ViaDescription>() != nullptr);
+    REQUIRE(node->GetDescription<RouteDescription::ViaDescription>()->GetSectionNumber() == 1);
+    ++node;
+    REQUIRE(node->GetDescription<RouteDescription::ViaDescription>() == nullptr);
+    ++node;
+    REQUIRE(node->GetDescription<RouteDescription::ViaDescription>() != nullptr);
+    REQUIRE(node->GetDescription<RouteDescription::ViaDescription>()->GetSectionNumber() == 2);
+    ++node;
+    REQUIRE(node->GetDescription<RouteDescription::ViaDescription>() == nullptr);
+    ++node;
+    REQUIRE(node->GetDescription<RouteDescription::ViaDescription>() == nullptr);
+  }
+
+  SECTION("two waypoints")
+  {
+    RouteDescription description;
+    for (size_t i = 0; i < 7; i++) {
+      description.AddNode(0, i, {}, ObjectFileRef(), 0);
+    }
+
+    RoutePostprocessor::SectionsPostprocessor processor(std::vector<int>{2, 2, 3});
+    REQUIRE(processor.Process(context, description));
+
+    std::vector<int> markers;
+    for (const auto& node : description.Nodes()) {
+      if (auto via = node.GetDescription<RouteDescription::ViaDescription>()) {
+        markers.push_back(via->GetSectionNumber());
+      }
+    }
+    REQUIRE(markers == std::vector<int>{1, 2, 3});
+
+    auto node = description.Nodes().begin();
+    std::advance(node, 2);
+    REQUIRE(node->GetDescription<RouteDescription::ViaDescription>()->GetSectionNumber() == 2);
+    std::advance(node, 2);
+    REQUIRE(node->GetDescription<RouteDescription::ViaDescription>()->GetSectionNumber() == 3);
+  }
+
+  SECTION("fewer than two sections adds no markers")
+  {
+    RouteDescription description;
+    for (size_t i = 0; i < 3; i++) {
+      description.AddNode(0, i, {}, ObjectFileRef(), 0);
+    }
+
+    RoutePostprocessor::SectionsPostprocessor emptyProcessor(std::vector<int>{});
+    REQUIRE(emptyProcessor.Process(context, description));
+
+    RoutePostprocessor::SectionsPostprocessor singleProcessor(std::vector<int>{2});
+    REQUIRE(singleProcessor.Process(context, description));
+
+    for (const auto& node : description.Nodes()) {
+      REQUIRE(node.GetDescription<RouteDescription::ViaDescription>() == nullptr);
+    }
+  }
 }
