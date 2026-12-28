@@ -832,6 +832,7 @@ public class OSMScoutClient {
                                      double searchSelLon,
                                      double[] trackLats,
                                      double[] trackLons,
+                                     int routeColor,
                                      ByteBuffer pixels);
 
     /**
@@ -870,7 +871,7 @@ public class OSMScoutClient {
                                         double[] trackLons) {
         return renderWithRouteAndPois(width, height, lat, lon, angle, magnification, Double.NaN,
                                       routeLats, routeLons, favoriteLats, favoriteLons,
-                                      searchSelLat, searchSelLon, trackLats, trackLons);
+                                      searchSelLat, searchSelLon, trackLats, trackLons, 0);
     }
 
     /**
@@ -900,7 +901,7 @@ public class OSMScoutClient {
                                       routeLats, routeLons,
                                       null, null,
                                       Double.NaN, Double.NaN,
-                                      null, null);
+                                      null, null, 0);
     }
 
     /**
