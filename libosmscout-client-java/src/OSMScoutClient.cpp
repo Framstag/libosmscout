@@ -36,6 +36,8 @@
 #include <osmscout/lib/CoreFeatures.h>
 #include <osmscout/OSMScoutTypes.h>
 
+#include <osmscout/feature/ColorFeature.h>
+
 #include <osmscout/async/Breaker.h>
 #include <osmscout/async/CancelableFuture.h>
 #include <osmscoutclient/DBInstance.h>
@@ -2398,7 +2400,8 @@ Java_com_framstag_libosmscout_client_OSMScoutClient_renderWithRouteAndPois(JNIEn
                                                                              jdouble searchSelLat,
                                                                              jdouble searchSelLon,
                                                                              jdoubleArray trackLats,
-                                                                             jdoubleArray trackLons);
+                                                                             jdoubleArray trackLons,
+                                                                             jint routeColor);
 
 // --------------------------------------------------------------------------
 // OSMScoutClient::importGpxTrack(String filePath)
@@ -2495,7 +2498,7 @@ Java_com_framstag_libosmscout_client_OSMScoutClient_render(JNIEnv *env, jobject 
       env, self, width, height, lat, lon, angle, magnificationScale, dpi, nullptr, nullptr, nullptr, nullptr,
       std::numeric_limits<jdouble>::quiet_NaN(),
       std::numeric_limits<jdouble>::quiet_NaN(),
-      nullptr, nullptr);
+      nullptr, nullptr, 0);
 }
 
 // --------------------------------------------------------------------------
@@ -2540,6 +2543,7 @@ static bool renderMapIntoPixels(JNIEnv *env, jobject self,
                                 jdouble searchSelLon,
                                 jdoubleArray trackLats,
                                 jdoubleArray trackLons,
+                                jint routeColor,
                                 const naviveylin::FrameDestination &destination)
 {
 
@@ -2887,6 +2891,19 @@ static bool renderMapIntoPixels(JNIEnv *env, jobject self,
                 auto* value=static_cast<osmscout::LayerFeatureValue*>(routeFeatures.AllocateValue(featureIndex));
                 value->SetLayer(osmscout::MapPainter::routeLayer);
               }
+              // The user's chosen route colour, when the caller set one (0 is the sentinel
+              // that keeps the stylesheet's own @routeColor). The fill rule declares
+              // preferColorFeature, so the painter takes this colour with no stylesheet
+              // reload and no constant re-evaluation: one frame per change.
+              if (routeColor != 0 &&
+                  routeType->GetFeature(osmscout::ColorFeature::NAME, featureIndex)) {
+                auto* value=static_cast<osmscout::ColorFeatureValue*>(routeFeatures.AllocateValue(featureIndex));
+                double a=static_cast<double>((routeColor >> 24) & 0xff) / 255.0;
+                double r=static_cast<double>((routeColor >> 16) & 0xff) / 255.0;
+                double g=static_cast<double>((routeColor >> 8) & 0xff) / 255.0;
+                double b=static_cast<double>(routeColor & 0xff) / 255.0;
+                value->SetColor(osmscout::Color(r,g,b,a));
+              }
               routeWay->SetFeatures(routeFeatures);
 
               batch.back().poiWays.push_back(routeWay);
@@ -3091,7 +3108,8 @@ Java_com_framstag_libosmscout_client_OSMScoutClient_renderWithRouteAndPois(JNIEn
                                                                              jdouble searchSelLat,
                                                                              jdouble searchSelLon,
                                                                              jdoubleArray trackLats,
-                                                                             jdoubleArray trackLons)
+                                                                             jdoubleArray trackLons,
+                                                                             jint routeColor)
 {
   if (width <= 0 || height <= 0) {
     return nullptr;
@@ -3106,7 +3124,7 @@ Java_com_framstag_libosmscout_client_OSMScoutClient_renderWithRouteAndPois(JNIEn
 
   if (!renderMapIntoPixels(env, self, width, height, lat, lon, angle, magnificationScale, dpi,
                            routeLats, routeLons, favoriteLats, favoriteLons,
-                           searchSelLat, searchSelLon, trackLats, trackLons,
+                           searchSelLat, searchSelLon, trackLats, trackLons, routeColor,
                            destination)) {
     return nullptr;
   }
@@ -3164,6 +3182,7 @@ Java_com_framstag_libosmscout_client_OSMScoutClient_renderInto(JNIEnv *env, jobj
                                                                jdouble searchSelLon,
                                                                jdoubleArray trackLats,
                                                                jdoubleArray trackLons,
+                                                               jint routeColor,
                                                                jobject pixels)
 {
   if (pixels == nullptr) {
@@ -3197,7 +3216,7 @@ Java_com_framstag_libosmscout_client_OSMScoutClient_renderInto(JNIEnv *env, jobj
 
   return renderMapIntoPixels(env, self, width, height, lat, lon, angle, magnificationScale, dpi,
                              routeLats, routeLons, favoriteLats, favoriteLons,
-                             searchSelLat, searchSelLon, trackLats, trackLons,
+                             searchSelLat, searchSelLon, trackLats, trackLons, routeColor,
                              destination) ? JNI_TRUE : JNI_FALSE;
 }
 

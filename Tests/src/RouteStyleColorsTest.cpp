@@ -72,10 +72,10 @@ namespace {
     return Color::FromHexString("#6a1b9a");
   }
 
-  /** Dark presentation: the fill and casing the route carried before the daylight variant. */
+  /** Dark presentation: an opaque deep violet fill over the white casing (legible under #cccccc labels). */
   Color RouteFillDark()
   {
-    return Color::FromHexString("#ff000088");
+    return Color::FromHexString("#7b1fa2");
   }
 
   Color RouteCasingDark()
@@ -246,6 +246,11 @@ namespace {
 
     REQUIRE(paint.casing->GetLineColor() == RouteCasingDaylight());
     REQUIRE(paint.fill->GetLineColor() == RouteFillDaylight());
+
+    // The fill takes a user-chosen colour from the way's ColorFeature; the casing does not, so a
+    // picked colour changes the fill and leaves the rim the stylesheet's constant.
+    REQUIRE(paint.fill->GetPreferColorFeature());
+    REQUIRE_FALSE(paint.casing->GetPreferColorFeature());
   }
 }
 
@@ -280,6 +285,9 @@ TEST_CASE("Route line styles follow the presentation flag")
 
     REQUIRE(paint.casing->GetLineColor() == RouteCasingDark());
     REQUIRE(paint.fill->GetLineColor() == RouteFillDark());
+
+    REQUIRE(paint.fill->GetPreferColorFeature());
+    REQUIRE_FALSE(paint.casing->GetPreferColorFeature());
 
     // The two presentations are different paints, so a flag change is visible.
     REQUIRE(paint.casing->GetLineColor() != RouteCasingDaylight());

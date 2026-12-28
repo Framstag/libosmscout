@@ -13,15 +13,18 @@ CONST
   // styles are the bus stop marker and the bus symbol, both small point markers), and the casing
   // sits on the magenta side of the purple ramp, darker than the composited centre, so the rim
   // still reads as a border and stays visible on white residential roads.
-  // Dark presentation: the previous red fill with a white casing, which already contrasts with the
-  // darkened map.
+  // Dark presentation: an opaque deep violet fill over the white casing. The previous red fill
+  // (#ff000088) composited to (255, 119, 119) over the white casing and gave the night way label
+  // (#cccccc) only 1.60:1, below the 4.5:1 text threshold. An opaque dark fill is the only way the
+  // composited centre clears that threshold over the opaque white casing (a translucent fill lifts
+  // the centre toward white); #7b1fa2 measures 5.11:1 against #cccccc and 8.20:1 against the casing.
   // NOTE: hex literals must be lowercase - Color::FromHexString only accepts 0-9a-f.
   IF daylight {
     COLOR routeColor          = #ba68c8d9; // violet, 85 percent alpha
     COLOR routeCasingColor    = #6a1b9a;
   }
   ELSE {
-    COLOR routeColor          = #ff000088;
+    COLOR routeColor          = #7b1fa2;
     COLOR routeCasingColor    = #ffffff;
   }
   COLOR routeStartColor      = #00aa00;
@@ -62,7 +65,10 @@ STYLE
     // first (lower priority). Colors come from the presentation branch in CONST above
     // (daylight violet, dark presentation red + white).
     [TYPE _route] WAY#outline { color: @routeCasingColor; displayWidth: 2.2mm; width: 8m; priority: 99; }
-    [TYPE _route] WAY {color: @routeColor; displayWidth: 1.5mm; width: 6m; priority: 100; }
+    // The fill prefers the ColorFeature value a client may set on the route way (the user's chosen
+    // route colour, one frame, no stylesheet reload); a caller that sets none keeps @routeColor.
+    // The outline stays the stylesheet's constant: one colour feature per way, the casing is not it.
+    [TYPE _route] WAY {color: @routeColor; preferColorFeature: true; displayWidth: 1.5mm; width: 6m; priority: 100; }
 
     // Imported GPX track. Rendered as a thinner blue polyline so it is
     // distinguishable from the active route. Visible from city zoom upward.
