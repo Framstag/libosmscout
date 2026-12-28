@@ -769,7 +769,8 @@ public class OSMScoutClient {
                                                double searchSelLat,
                                                double searchSelLon,
                                                double[] trackLats,
-                                               double[] trackLons);
+                                               double[] trackLons,
+                                               int routeColor);
 
     /**
      * Render the current map view directly into pixel storage the caller owns, with
