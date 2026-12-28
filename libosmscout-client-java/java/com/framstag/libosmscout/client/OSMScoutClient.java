@@ -901,7 +901,7 @@ public class OSMScoutClient {
                                       routeLats, routeLons,
                                       null, null,
                                       Double.NaN, Double.NaN,
-                                      null, null, 0);
+                                      null, null);
     }
 
     /**
