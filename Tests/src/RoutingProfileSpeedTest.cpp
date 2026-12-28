@@ -21,12 +21,14 @@
 #include <catch2/catch_test_macros.hpp>
 
 #include <limits>
+#include <map>
 #include <memory>
 #include <string>
 #include <vector>
 
 #include <osmscout/TypeConfig.h>
 #include <osmscout/Way.h>
+#include <osmscout/routing/RouteNode.h>
 #include <osmscout/routing/RoutingProfile.h>
 #include <osmscout/util/Distance.h>
 
@@ -56,6 +58,8 @@ namespace {
     std::vector<osmscout::TypeInfoRef> footRoutable;
     std::vector<osmscout::TypeInfoRef> nonBicycleWayTypes;
     std::vector<osmscout::TypeInfoRef> nonFootWayTypes;
+    std::vector<osmscout::TypeInfoRef> carRoutable;
+    std::map<std::string,double> carSpeedMap;
   };
 
   SpeedTestTypes MakeSpeedTestTypes()
@@ -78,6 +82,8 @@ namespace {
     types.footRoutable={sharedPath,road,footway};
     types.nonBicycleWayTypes={footway,motorway};
     types.nonFootWayTypes={cycleway,motorway};
+    types.carRoutable={road,motorway};
+    types.carSpeedMap={{"test_road",50.0},{"test_motorway",110.0}};
 
     return types;
   }
@@ -90,6 +96,29 @@ namespace {
     osmscout::Way way;
     way.SetType(type);
     return profile.GetCosts(way, osmscout::Distance::Of<osmscout::Kilometer>(10.0));
+  }
+
+  // Hours the profile prices one 1 km path through a route node at [type]'s table speed with: the
+  // per-way cost accessor applies the vehicle ceiling separately from GetCosts(Distance) and
+  // GetTime(Way).
+  double NodeCostHoursFor(const osmscout::FastestPathRoutingProfile& profile,
+                          const osmscout::TypeInfoRef& type)
+  {
+    osmscout::RouteNode node;
+    node.objects.resize(1);
+    node.objects[0].objectVariantIndex=0;
+    node.paths.resize(1);
+    node.paths[0].distance=osmscout::Distance::Of<osmscout::Kilometer>(1.0);
+    node.paths[0].objectIndex=0;
+    node.paths[0].flags=osmscout::RouteNode::usableByCar;
+
+    std::vector<osmscout::ObjectVariantData> variants{
+      osmscout::ObjectVariantData{type,
+                                  0,
+                                  static_cast<uint8_t>(osmscout::SolidGrade),
+                                  false}};
+
+    return profile.GetCosts(node, variants, 0, 0);
   }
 
 }
@@ -224,4 +253,50 @@ TEST_CASE("The pedestrian maximum speed is the flat speed of every foot-routable
     way.SetType(type);
     REQUIRE_FALSE(profile.CanUse(way));
   }
+}
+
+TEST_CASE("A car maximum speed below a faster road type caps its travel speed")
+{
+  // routing-max-speed scenario "A car value below a road type's speed caps it": the car value is a
+  // ceiling, so the 110 km/h motorway is travelled at 90 km/h while a slower type keeps its table
+  // speed.
+  const auto types=MakeSpeedTestTypes();
+  osmscout::FastestPathRoutingProfile profile(types.typeConfig);
+
+  REQUIRE(profile.ParametrizeForCar(*types.typeConfig, types.carSpeedMap, 90.0));
+  REQUIRE(profile.GetVehicleMaxSpeed()==90.0);
+
+  const auto& road=types.carRoutable[0];
+  const auto& motorway=types.carRoutable[1];
+
+  REQUIRE(1.0/profile.GetCosts(osmscout::Distance::Of<osmscout::Kilometer>(1.0))==Catch::Approx(90.0));
+  REQUIRE(10.0/CostHoursFor(profile, motorway)==Catch::Approx(90.0));
+  REQUIRE(1.0/NodeCostHoursFor(profile, motorway)==Catch::Approx(90.0));
+  REQUIRE(10.0/CostHoursFor(profile, road)==Catch::Approx(50.0));
+}
+
+TEST_CASE("A car maximum speed above the fastest road type leaves the table speed unchanged")
+{
+  // routing-max-speed scenario "A car value above the fastest road type has no effect": the ceiling
+  // stays above every table speed, so the 110 km/h motorway is priced at 110 exactly as under a
+  // ceiling above the whole table.
+  const auto types=MakeSpeedTestTypes();
+
+  osmscout::FastestPathRoutingProfile capped(types.typeConfig);
+  REQUIRE(capped.ParametrizeForCar(*types.typeConfig, types.carSpeedMap, 120.0));
+  osmscout::FastestPathRoutingProfile uncapped(types.typeConfig);
+  REQUIRE(uncapped.ParametrizeForCar(*types.typeConfig, types.carSpeedMap, 300.0));
+
+  REQUIRE(capped.GetVehicleMaxSpeed()==120.0);
+  REQUIRE(uncapped.GetVehicleMaxSpeed()==300.0);
+
+  const auto& motorway=types.carRoutable[1];
+
+  REQUIRE(1.0/capped.GetCosts(osmscout::Distance::Of<osmscout::Kilometer>(1.0))==Catch::Approx(110.0));
+  REQUIRE(capped.GetCosts(osmscout::Distance::Of<osmscout::Kilometer>(1.0))==
+          Catch::Approx(uncapped.GetCosts(osmscout::Distance::Of<osmscout::Kilometer>(1.0))));
+  REQUIRE(10.0/CostHoursFor(capped, motorway)==Catch::Approx(110.0));
+  REQUIRE(CostHoursFor(capped, motorway)==Catch::Approx(CostHoursFor(uncapped, motorway)));
+  REQUIRE(1.0/NodeCostHoursFor(capped, motorway)==Catch::Approx(110.0));
+  REQUIRE(NodeCostHoursFor(capped, motorway)==Catch::Approx(NodeCostHoursFor(uncapped, motorway)));
 }
