@@ -360,6 +360,7 @@ size           |Int                          | 1        |The size of the text re
 scaleMag       |Magnification                | 1000000  |Starting with the given magnification in the label is drawn bigger but on the same time with increasing transparency with increasing magnification, genrating an overlay-like effect.
 priority       |Int                          | max(Int) |numeric value defining a relative priority between labels. Labels with a lower value will be drawn in favour of labels with a higher priority value. Note that labels with a certain alpha value will be ignored (so giant scaleMag labels will not "kill" all other labels beneeth).
 autoSize       |Bool                         | false    |The size of the label is automatically scaled to fit the height of the area itself. Thus bigger areas will get bigger labels, label with not be higher than the actual area.
+refCenter      |Bool                         | false    |If true, this label is centered on the position of the object, see [Label and icon placement](#label-and-icon-placement).
 
 ### PathTextStyle - Draw labels onto ways, routes and area borders
 
@@ -395,6 +396,7 @@ symbol       |String       |        |The name of the symbol to draw
 name         |String       |        |The name of the icon to draw. An icon name is normally mapped onto an external image. The supported image formats depend on the actual backend.
 priority     |Int          |max(Int)|numeric value defining a relative priority between icons. Labels with a lower value will be drawn in favour of icons with a higher priority value.
 overlay      |Bool         |false   |If true, render icon/symbol in any case, do not clip if it overlaps with something else. Default: false
+refCenter    |Bool         |false   |If true, this icon/symbol is centered on the position of the object, see [Label and icon placement](#label-and-icon-placement).
  
 ### ShieldStyle - Drawing plates for ways
 
@@ -452,6 +454,20 @@ Mount Everest
 
 Gaps in the position sequence are possible. The default is 0. The order of
 labels with the same position is undefined.
+
+The first element of the list is centered on the position of the object, the others
+are drawn below it. Set `refCenter` on another element to center that one instead:
+the elements before it are then drawn above the position of the object. If several
+elements have it, the first one in the list is used. The OpenGL backend ignores it.
+
+For example, to draw a circle at the exact position of a city and its name above:
+
+```
+[TYPE place_city] {
+  NODE.TEXT { label: Name.name; position: 1; }
+  NODE.ICON { symbol: place_city; position: 2; refCenter: true; }
+}
+```
 
 ## Available functions
 
