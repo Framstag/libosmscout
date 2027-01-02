@@ -21,12 +21,12 @@ TEST_CASE("ChargingStation registers the Tesla Destination socket tags as the ma
   REQUIRE(feature);
 
   // `Initialize` registered the pairs when the feature was built into this type config, so the registry answers
-  // whether the two tags this case is about are among them. A tag that is not registered comes back as the registry's
-  // unknown id, which is what a misspelt name produces.
+  // whether the two tags this case is about are among them. `GetTagId` answers `tagIgnore` (id 0, the reserved
+  // "unresolved and to be ignored" id) for a name no row registered, which is what a misspelt name produces.
   const osmscout::TagRegistry& registry=typeConfig.GetTagRegistry();
 
-  CHECK(registry.GetTagId("socket:tesla_destination") != osmscout::TagIdInvalid);
-  CHECK(registry.GetTagId("socket:tesla_destination:output") != osmscout::TagIdInvalid);
+  CHECK(registry.GetTagId("socket:tesla_destination") != osmscout::tagIgnore);
+  CHECK(registry.GetTagId("socket:tesla_destination:output") != osmscout::tagIgnore);
 }
 
 TEST_CASE("ChargingStation registers every socket tag the OSM wiki names")
@@ -40,6 +40,6 @@ TEST_CASE("ChargingStation registers every socket tag the OSM wiki names")
 
   // The same guard one row up the table (issue #1786): `Type2Combo` registered the `type1_combo` pair, so a site
   // tagged `socket:type2_combo` matched nothing. Both rows are one table, so one case covers the shape.
-  CHECK(registry.GetTagId("socket:type2_combo") != osmscout::TagIdInvalid);
-  CHECK(registry.GetTagId("socket:type1_combo") != osmscout::TagIdInvalid);
+  CHECK(registry.GetTagId("socket:type2_combo") != osmscout::tagIgnore);
+  CHECK(registry.GetTagId("socket:type1_combo") != osmscout::tagIgnore);
 }
