@@ -797,6 +797,7 @@ class LineStyleDescriptor CLASS_FINAL : public StyleDescriptor
       AddAttribute(std::make_shared<StyleBoolAttributeDescriptor>("autoSize",TextStyle::attrAutoSize));
       AddAttribute(std::make_shared<StyleUIntAttributeDescriptor>("priority",TextStyle::attrPriority));
       AddAttribute(std::make_shared<StyleUIntAttributeDescriptor>("position",TextStyle::attrPosition));
+      AddAttribute(std::make_shared<StyleBoolAttributeDescriptor>("refCenter",TextStyle::attrRefCenter));
     }
   };
 
@@ -808,7 +809,8 @@ class LineStyleDescriptor CLASS_FINAL : public StyleDescriptor
      emphasizeColor(1,1,1),
      style(normal),
      scaleAndFadeMag(1000000),
-     autoSize(false)
+     autoSize(false),
+     refCenter(false)
   {
     // no code
   }
@@ -818,6 +820,9 @@ class LineStyleDescriptor CLASS_FINAL : public StyleDescriptor
     switch (attribute) {
     case attrAutoSize:
       SetAutoSize(value);
+      break;
+    case attrRefCenter:
+      SetRefCenter(value);
       break;
     default:
       assert(false);
@@ -960,6 +965,13 @@ class LineStyleDescriptor CLASS_FINAL : public StyleDescriptor
     return *this;
   }
 
+  TextStyle& TextStyle::SetRefCenter(bool refCenter)
+  {
+    this->refCenter=refCenter;
+
+    return *this;
+  }
+
   StyleDescriptorRef TextStyle::GetDescriptor()
   {
     return textStyleDescriptor;
@@ -997,6 +1009,9 @@ class LineStyleDescriptor CLASS_FINAL : public StyleDescriptor
       case attrAutoSize:
         autoSize=other.autoSize;
         break;
+      case attrRefCenter:
+        refCenter=other.refCenter;
+        break;
       }
     }
   }
@@ -1012,9 +1027,9 @@ class LineStyleDescriptor CLASS_FINAL : public StyleDescriptor
     }
 
     return std::tie(slot, label, position, textColor, style,
-                    scaleAndFadeMag, autoSize)
+                    scaleAndFadeMag, autoSize, refCenter)
            == std::tie(other.slot, other.label, other.position, other.textColor, other.style,
-                       other.scaleAndFadeMag, other.autoSize);
+                       other.scaleAndFadeMag, other.autoSize, other.refCenter);
   }
 
   bool TextStyle::operator!=(const TextStyle& other) const
@@ -1033,9 +1048,9 @@ class LineStyleDescriptor CLASS_FINAL : public StyleDescriptor
     }
 
     return std::tie(slot, label, position, textColor, style,
-                    scaleAndFadeMag, autoSize)
+                    scaleAndFadeMag, autoSize, refCenter)
            < std::tie(other.slot, other.label, other.position, other.textColor, other.style,
-                      other.scaleAndFadeMag, other.autoSize);
+                      other.scaleAndFadeMag, other.autoSize, other.refCenter);
   }
 
   ShieldStyle::ShieldStyle()
@@ -1553,6 +1568,7 @@ class LineStyleDescriptor CLASS_FINAL : public StyleDescriptor
       AddAttribute(std::make_shared<StyleUIntAttributeDescriptor>("position",IconStyle::attrPosition));
       AddAttribute(std::make_shared<StyleUIntAttributeDescriptor>("priority",IconStyle::attrPriority));
       AddAttribute(std::make_shared<StyleBoolAttributeDescriptor>("overlay",IconStyle::attrOverlay));
+      AddAttribute(std::make_shared<StyleBoolAttributeDescriptor>("refCenter",IconStyle::attrRefCenter));
     }
   };
 
@@ -1564,7 +1580,8 @@ class LineStyleDescriptor CLASS_FINAL : public StyleDescriptor
      height(14),
      position(0),
      priority(std::numeric_limits<size_t>::max()),
-     overlay(false)
+     overlay(false),
+     refCenter(false)
   {
     // no code
   }
@@ -1574,6 +1591,9 @@ class LineStyleDescriptor CLASS_FINAL : public StyleDescriptor
     switch (attribute) {
     case attrOverlay:
       SetOverlay(value);
+      break;
+    case attrRefCenter:
+      SetRefCenter(value);
       break;
     default:
       assert(false);
@@ -1675,6 +1695,13 @@ class LineStyleDescriptor CLASS_FINAL : public StyleDescriptor
     return *this;
   }
 
+  IconStyle& IconStyle::SetRefCenter(bool refCenter)
+  {
+    this->refCenter=refCenter;
+
+    return *this;
+  }
+
   StyleDescriptorRef IconStyle::GetDescriptor()
   {
     return iconStyleDescriptor;
@@ -1700,6 +1727,9 @@ class LineStyleDescriptor CLASS_FINAL : public StyleDescriptor
         break;
       case attrOverlay:
         overlay=other.overlay;
+        break;
+      case attrRefCenter:
+        refCenter=other.refCenter;
         break;
       }
     }
