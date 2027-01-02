@@ -469,7 +469,7 @@ public class MapRenderer {
                     pixels = client.renderWithRouteAndPois(
                         job.width(), job.height(), job.lat(), job.lon(), job.angle(), Math.pow(2, job.mag()),
                         job.routeLats(), job.routeLons(), job.favoriteLats(), job.favoriteLons(),
-                        job.searchSelectedLat(), job.searchSelectedLon(), job.trackLats(), job.trackLons(), 0);
+                        job.searchSelectedLat(), job.searchSelectedLon(), job.trackLats(), job.trackLons());
                 } else {
                     pixels = client.render(job.width(), job.height(), job.lat(), job.lon(), job.angle(), Math.pow(2, job.mag()));
                 }
