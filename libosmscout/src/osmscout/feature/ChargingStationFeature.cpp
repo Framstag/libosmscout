@@ -93,8 +93,8 @@ namespace osmscout {
               },
             {
               ChargingStationFeatureValue::SocketType::Type2Combo,
-                    {tagRegistry.RegisterTag("socket:type1_combo"),
-                     tagRegistry.RegisterTag("socket:type1_combo:output")}
+                    {tagRegistry.RegisterTag("socket:type2_combo"),
+                     tagRegistry.RegisterTag("socket:type2_combo:output")}
               },
             {
               ChargingStationFeatureValue::SocketType::Chademo,
@@ -108,8 +108,8 @@ namespace osmscout {
               },
             {
               ChargingStationFeatureValue::SocketType::TeslaDestination,
-                    {tagRegistry.RegisterTag("socket:tesla_detination"),
-                     tagRegistry.RegisterTag("socket:tesla_detination:output")}
+                    {tagRegistry.RegisterTag("socket:tesla_destination"),
+                     tagRegistry.RegisterTag("socket:tesla_destination:output")}
             }
     };
   }

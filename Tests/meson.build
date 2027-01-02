@@ -446,6 +446,16 @@ HighwayMilestoneFeatureTest = executable('HighwayMilestoneFeatureTest',
 
 test('Check HighwayMilestone feature parsing and labeling', HighwayMilestoneFeatureTest)
 
+ChargingStationFeatureTest = executable('ChargingStationFeatureTest',
+             'src/ChargingStationFeatureTest.cpp',
+             include_directories: [testIncDir, osmscoutIncDir],
+             dependencies: [mathDep, catch2MainDep],
+             link_with: [osmscout],
+             install: true,
+             install_dir: testInstallDir)
+
+test('Check ChargingStation socket parsing', ChargingStationFeatureTest)
+
 LabelLayouterTest = executable('LabelLayouterTest',
                                'src/LabelLayouterTest.cpp',
                                include_directories: [testIncDir, osmscoutmapIncDir, osmscoutIncDir],
