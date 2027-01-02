@@ -777,7 +777,7 @@ public class OSMScoutClient {
      * optional route, track, and POI marker overlays.
      * <p>
      * Runs the same rendering as
-     * {@link #renderWithRouteAndPois(int, int, double, double, double, double, double, double[], double[], double[], double[], double, double, double[], double[])}
+     * {@link #renderWithRouteAndPois(int, int, double, double, double, double, double, double[], double[], double[], double[], double, double, double[], double[], int)}
      * but writes the frame into {@code pixels} instead of allocating and returning an
      * {@code int[]}, so the bridge allocates no frame-sized storage of its own on this
      * path. Use this when the destination already owns its pixels — for example a
@@ -878,7 +878,7 @@ public class OSMScoutClient {
      * Render the current map view to an ARGB pixel array, with optional route overlay.
      * <p>
      * Convenience overload that calls {@link #renderWithRouteAndPois(int, int, double,
-     * double, double, double, double, double[], double[], double[], double[], double, double, double[], double[])}
+     * double, double, double, double, double[], double[], double[], double[], double, double, double[], double[], int)}
      * with no track, favorite, or selected-search markers.
      *
      * @param width        viewport width in pixels
