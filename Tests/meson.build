@@ -446,6 +446,16 @@ HighwayMilestoneFeatureTest = executable('HighwayMilestoneFeatureTest',
 
 test('Check HighwayMilestone feature parsing and labeling', HighwayMilestoneFeatureTest)
 
+ChargingStationFeatureTest = executable('ChargingStationFeatureTest',
+             'src/ChargingStationFeatureTest.cpp',
+             include_directories: [testIncDir, osmscoutIncDir],
+             dependencies: [mathDep, catch2MainDep],
+             link_with: [osmscout],
+             install: true,
+             install_dir: testInstallDir)
+
+test('Check ChargingStation socket parsing', ChargingStationFeatureTest)
+
 LabelLayouterTest = executable('LabelLayouterTest',
                                'src/LabelLayouterTest.cpp',
                                include_directories: [testIncDir, osmscoutmapIncDir, osmscoutIncDir],
@@ -1002,10 +1012,20 @@ RouteStartTest = executable('RouteStartTest',
 
 test('Check route start', RouteStartTest)
 
-RoutingProfileSpeedTest = executable('RoutingProfileSpeedTest',
-             'src/RoutingProfileSpeedTest.cpp',
+RouteTargetTest = executable('RouteTargetTest',
+             'src/RouteTargetTest.cpp',
              include_directories: [testIncDir, include_directories('../libosmscout-client-java/src')],
              dependencies: [catch2MainDep],
+             install: true,
+             install_dir: testInstallDir)
+
+test('Check route target', RouteTargetTest)
+
+RoutingProfileSpeedTest = executable('RoutingProfileSpeedTest',
+             'src/RoutingProfileSpeedTest.cpp',
+             include_directories: [testIncDir, osmscoutIncDir, include_directories('../libosmscout-client-java/src')],
+             dependencies: [catch2MainDep],
+             link_with: [osmscout],
              install: true,
              install_dir: testInstallDir)
 

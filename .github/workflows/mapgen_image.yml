@@ -593,6 +593,10 @@ jobs:
           # seconds, and it is the same image the smoke will start.
           docker compose -f scripts/mapgen/docker-compose.yml run --rm --no-deps \
             --entrypoint nginx serve -t
+          # The rate ceiling has to stay above the origin's measured 5.95 MB/s single-stream
+          # throughput (issue #1322): below it, the bound becomes the bottleneck the day the
+          # proxy ceiling is lifted, which is the one number this configuration may not get wrong.
+          grep -q 'limit_rate 8m;' scripts/mapgen/nginx-serve.conf
 
       - name: Start web server and verify HTTP behavior
         run: |

@@ -175,6 +175,9 @@ osmscout_test_project(NAME HeaderCheckTest SOURCES src/HeaderCheckTest.cpp)
 
 #---- HighwayMilestoneFeature
 osmscout_test_project(NAME HighwayMilestoneFeatureTest SOURCES src/HighwayMilestoneFeatureTest.cpp)
+
+#---- ChargingStationFeature
+osmscout_test_project(NAME ChargingStationFeatureTest SOURCES src/ChargingStationFeatureTest.cpp)
 set_tests_properties(HeaderCheckTest PROPERTIES ENVIRONMENT "SOURCE_ROOT=${CMAKE_SOURCE_DIR}")
 
 #---- WaterIndex

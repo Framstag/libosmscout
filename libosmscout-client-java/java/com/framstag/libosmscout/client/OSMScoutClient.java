@@ -769,14 +769,15 @@ public class OSMScoutClient {
                                                double searchSelLat,
                                                double searchSelLon,
                                                double[] trackLats,
-                                               double[] trackLons);
+                                               double[] trackLons,
+                                               int routeColor);
 
     /**
      * Render the current map view directly into pixel storage the caller owns, with
      * optional route, track, and POI marker overlays.
      * <p>
      * Runs the same rendering as
-     * {@link #renderWithRouteAndPois(int, int, double, double, double, double, double, double[], double[], double[], double[], double, double, double[], double[])}
+     * {@link #renderWithRouteAndPois(int, int, double, double, double, double, double, double[], double[], double[], double[], double, double, double[], double[], int)}
      * but writes the frame into {@code pixels} instead of allocating and returning an
      * {@code int[]}, so the bridge allocates no frame-sized storage of its own on this
      * path. Use this when the destination already owns its pixels — for example a
@@ -831,6 +832,7 @@ public class OSMScoutClient {
                                      double searchSelLon,
                                      double[] trackLats,
                                      double[] trackLons,
+                                     int routeColor,
                                      ByteBuffer pixels);
 
     /**
@@ -869,14 +871,14 @@ public class OSMScoutClient {
                                         double[] trackLons) {
         return renderWithRouteAndPois(width, height, lat, lon, angle, magnification, Double.NaN,
                                       routeLats, routeLons, favoriteLats, favoriteLons,
-                                      searchSelLat, searchSelLon, trackLats, trackLons);
+                                      searchSelLat, searchSelLon, trackLats, trackLons, 0);
     }
 
     /**
      * Render the current map view to an ARGB pixel array, with optional route overlay.
      * <p>
      * Convenience overload that calls {@link #renderWithRouteAndPois(int, int, double,
-     * double, double, double, double, double[], double[], double[], double[], double, double, double[], double[])}
+     * double, double, double, double, double[], double[], double[], double[], double, double, double[], double[], int)}
      * with no track, favorite, or selected-search markers.
      *
      * @param width        viewport width in pixels

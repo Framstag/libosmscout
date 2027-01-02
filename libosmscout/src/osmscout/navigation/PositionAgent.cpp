@@ -268,8 +268,46 @@ namespace osmscout {
         // a transient >20 m offset. Resetting to the route start warped the
         // engine's position state and desynced step-distance math (stuck "0 m").
         // The OffRoute state set by findNearest still triggers the reroute flow.
-        nearest.abscissa=0.0;
-        nearest.routeNode=position.routeNode;
+        // While rerouting is suppressed, match the GPS position to the closest
+        // forward route segment (not limited to the 20 m snap tolerance) so the
+        // instruction progress still advances along the route instead of falling
+        // back to the off-route lateral distance (which clamps the remaining step
+        // distance to 0 m and freezes it).
+        auto bestNode=position.routeNode;
+        double bestAbscissa=0.0;
+        double bestDistance=std::numeric_limits<double>::max();
+        if (position.routeNode!=route->Nodes().end()) {
+          auto node=position.routeNode;
+          int scanned=0;
+          while (node!=route->Nodes().end() && scanned<80) {
+            auto nextNode=node;
+            ++nextNode;
+            if (nextNode==route->Nodes().end()) {
+              break;
+            }
+            double abscissa=0.0;
+            double qLon=0.0;
+            double qLat=0.0;
+            double d=DistanceToSegment(gps.position.GetLon(), gps.position.GetLat(),
+                                       node->GetLocation().GetLon(),
+                                       node->GetLocation().GetLat(),
+                                       nextNode->GetLocation().GetLon(),
+                                       nextNode->GetLocation().GetLat(),
+                                       abscissa, qLon, qLat);
+            if (d<bestDistance) {
+              bestDistance=d;
+              bestNode=node;
+              bestAbscissa=std::min(1.0, std::max(0.0, abscissa));
+            }
+            node=nextNode;
+            scanned++;
+          }
+          if (bestDistance!=std::numeric_limits<double>::max() && bestAbscissa<=0.0) {
+            bestAbscissa=1e-6;
+          }
+        }
+        nearest.abscissa=bestAbscissa;
+        nearest.routeNode=bestNode;
         position=nearest;
       }
     } else {
